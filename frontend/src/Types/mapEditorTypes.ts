@@ -1,3 +1,5 @@
+export type EditorInterface = 'build' | 'furnish' | 'view'
+
 export interface Point {
 	x: number
 	y: number

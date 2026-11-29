@@ -554,7 +554,6 @@ export const Canvas = ({
 			<g>
 				{rooms.map(room => {
 					const pts = room.polygon.map((p: any) => `${p.x},${p.y}`).join(' ')
-					const c = centroid(room.polygon)
 					return (
 						<g key={room.key}>
 							<polygon points={pts} className={styles.roomPolygon} />

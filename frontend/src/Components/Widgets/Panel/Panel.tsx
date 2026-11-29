@@ -1,4 +1,5 @@
 import type { Device } from '@/Api/yandexApi'
+import DropsIcon from '@/Assets/Drops.svg?react'
 import RoomList from '@Components/UI/RoomList/RoomList'
 import type { Room, Tool } from '@Types/mapEditorTypes'
 import styles from './Panel.module.scss'
@@ -59,14 +60,17 @@ export const Panel = (p: Props) => {
 						onClick={() => p.onAddDevice(dev)}
 						className={styles.deviceBtn}
 					>
-						<div className={styles.deviceName}>{dev.name}</div>
+						<div className={styles.deviceName}>
+							{dev.type.includes('cherry') && <DropsIcon />}
+							{dev.name}
+						</div>
 					</button>
 				))}
 			</div>
 
 			<h3 className={styles.sectionTitle}>Комнаты</h3>
 			<div className={styles.roomsWrapper}>
-				<RoomList rooms={p.rooms} gridSize={20} onRename={p.onRenameRoom} />
+				<RoomList rooms={p.rooms} onRename={p.onRenameRoom} />
 			</div>
 		</div>
 	)

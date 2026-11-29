@@ -4,11 +4,10 @@ import styles from './RoomList.module.scss'
 
 interface Props {
 	rooms: Room[]
-	gridSize: number
 	onRename: (key: string, name: string) => void
 }
 
-export const RoomList = ({ rooms, gridSize, onRename }: Props) => {
+export const RoomList = ({ rooms, onRename }: Props) => {
 	if (!rooms.length) {
 		return (
 			<em className={styles.empty}>

@@ -75,7 +75,7 @@ export const MapEditor = () => {
 		})
 	}, [debugDevices])
 
-	// Recompute rooms when walls change
+	// Перерасчет комнат
 	useEffect(() => {
 		const next = rebuildRooms(walls, prevRoomsRef.current)
 		prevRoomsRef.current = next
@@ -162,7 +162,7 @@ export const MapEditor = () => {
 		}
 	}, [walls])
 
-	// keyboard shortcuts
+	// Шорткаты
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (
@@ -186,14 +186,14 @@ export const MapEditor = () => {
 		return () => document.removeEventListener('keydown', onKey)
 	}, [undo, redo])
 
-	// on resize fit view
+	// Смена view при изменении размера
 	useEffect(() => {
 		const onResize = () => resetView()
 		window.addEventListener('resize', onResize)
 		return () => window.removeEventListener('resize', onResize)
 	}, [resetView])
 
-	// --- ЛОГИКА УСТРОЙСТВ ---
+	// Логика устройств
 
 	// Добавление устройства на карту (в центр экрана)
 	const handleAddDevice = (device: Device) => {

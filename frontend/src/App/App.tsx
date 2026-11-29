@@ -1,6 +1,7 @@
 import GeneralLayout from '@/Components/Layouts/GeneralLayout'
 import ProtectedRoute from '@/Components/Layouts/ProtectedRoute'
 import AuthCallback from '@/Components/Pages/AuthCallback'
+import DashboardPage from '@/Components/Pages/DashboardPage'
 import Login from '@/Components/Pages/Login'
 import MapEditor from '@/Components/Pages/MapEditor'
 import NotFound from '@/Components/Pages/NotFound'
@@ -24,6 +25,14 @@ function App() {
 								element={
 									<ProtectedRoute>
 										<MapEditor />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/dashboard'
+								element={
+									<ProtectedRoute>
+										<DashboardPage />
 									</ProtectedRoute>
 								}
 							/>

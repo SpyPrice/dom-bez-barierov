@@ -12,7 +12,7 @@ export const DebugPanel = ({
 }: DebugPanelProps) => {
 	const [isOpen, setIsOpen] = useState(false)
 
-	const { logout, user } = useAuth()
+	const { logout } = useAuth()
 
 	return (
 		<>
