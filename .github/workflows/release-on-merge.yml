@@ -1,0 +1,67 @@
+name: Tag and Release from PR Title
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Extract and validate version from PR title
+        id: version
+        # Безопасно передаём заголовок через env, а не через прямую интерполяцию в run
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+
+          # Ожидаем заголовок вида "Release v1.2.3" или "v1.2.3"
+          # Регулярное выражение ищет первый блок x.y.z (с опциональным 'v' перед ним)
+          if [[ "$PR_TITLE" =~ ^[Rr]elease[[:space:]]+v?([0-9]+\.[0-9]+\.[0-9]+)$ ]] || \
+             [[ "$PR_TITLE" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            echo "::error::Заголовок PR не соответствует ожидаемому формату версии."
+            echo "Ожидается: 'Release v1.2.3' или 'v1.2.3'. Получено: '$PR_TITLE'"
+            exit 1
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create and push tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Тег $TAG уже существует. Пропускаем."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+          echo "✅ Создан тег $TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --generate-notes
+          echo "✅ Создан релиз $TAG"
