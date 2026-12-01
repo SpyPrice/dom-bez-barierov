@@ -3,6 +3,8 @@ export const UNITS_PER_METER = 100
 // Сколько world-единиц в 1 клетке сетки
 export const GRID_SIZE = 20
 
+export const MAP_SIZE = 2000
+
 export const toMeters = (u: number) => u / UNITS_PER_METER
 
 //  world-ед.² → м²

@@ -3,6 +3,7 @@ import type {
 	GraphNode,
 	Point,
 	Room,
+	ViewBox,
 	Wall,
 } from '@Types/mapEditorTypes'
 
@@ -195,7 +196,7 @@ export function rebuildRooms(walls: Wall[], prevRooms: Room[]): Room[] {
 			key,
 			polygon: f,
 			area,
-			name: prev?.name ?? 'Назовите комнату',
+			name: prev?.name ?? null,
 			nameOffset: prev?.nameOffset ?? { x: 0, y: 0 },
 		})
 	}
@@ -293,4 +294,33 @@ function closestPointOnSegment(p: Point, a: Point, b: Point): Point {
 	let t = (apx * abx + apy * aby) / ab2
 	t = Math.max(0, Math.min(1, t))
 	return { x: a.x + abx * t, y: a.y + aby * t }
+}
+
+export function clampView(
+	v: ViewBox,
+	b?: { minX: number; maxX: number; minY: number; maxY: number },
+): ViewBox {
+	if (!b) return v
+	const bWidth = b.maxX - b.minX
+	const bHeight = b.maxY - b.minY
+
+	// Не даем зуму быть больше границ
+	const w = Math.min(v.w, bWidth * 1.5) // 1.5 - запас, чтобы можно было видеть края
+	const h = Math.min(v.h, bHeight * 1.5)
+
+	// Не даем уехать за границы
+	let x = Math.max(
+		b.minX - (w - bWidth) / 2,
+		Math.min(v.x, b.maxX - w + (w - bWidth) / 2),
+	)
+	let y = Math.max(
+		b.minY - (h - bHeight) / 2,
+		Math.min(v.y, b.maxY - h + (h - bHeight) / 2),
+	)
+
+	// Если зум меньше границ, центрируем
+	if (w >= bWidth) x = b.minX + bWidth / 2 - w / 2
+	if (h >= bHeight) y = b.minY + bHeight / 2 - h / 2
+
+	return { x, y, w, h }
 }

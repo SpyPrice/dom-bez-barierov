@@ -17,7 +17,7 @@ export default defineConfig({
 		}),
 		VitePWA({
 			registerType: 'autoUpdate',
-			includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+			includeAssets: ['Logo.svg', 'apple-touch-icon.png', 'mask-icon.svg'],
 			manifest: {
 				name: 'Дом без барьеров',
 				short_name: 'Карта умного дома',

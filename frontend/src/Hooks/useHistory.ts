@@ -1,29 +1,35 @@
 import type { Wall } from '@Types/mapEditorTypes'
 import { useCallback, useRef, useState } from 'react'
 
-const KEY = 'map:walls'
-
-function loadInitial(initial: Wall[]): Wall[] {
+function loadFromStorage(fallback: Wall[]): Wall[] {
 	try {
-		const raw = localStorage.getItem(KEY)
-		return raw ? (JSON.parse(raw) as Wall[]) : initial
+		const raw = localStorage.getItem('walls')
+		if (!raw) return fallback
+		const parsed = JSON.parse(raw)
+		return Array.isArray(parsed) ? parsed : fallback
 	} catch {
-		return initial
-	}
-}
-
-function persist(walls: Wall[]) {
-	try {
-		localStorage.setItem(KEY, JSON.stringify(walls))
-	} catch (e) {
-		console.error(e)
+		return fallback
 	}
 }
 
 export function useHistory(initial: Wall[]) {
-	const [walls, setWalls] = useState<Wall[]>(() => loadInitial(initial))
-	const history = useRef<string[]>([JSON.stringify(initial)])
+	const initialWalls = useRef<Wall[] | null>(null)
+	if (initialWalls.current === null) {
+		initialWalls.current = loadFromStorage(initial)
+	}
+
+	const [walls, setWalls] = useState<Wall[]>(initialWalls.current)
+	// 2. История стартует с восстановленного состояния, а не с []
+	const history = useRef<string[]>([JSON.stringify(initialWalls.current)])
 	const future = useRef<string[]>([])
+
+	const persist = (next: Wall[]) => {
+		try {
+			localStorage.setItem('walls', JSON.stringify(next))
+		} catch (e) {
+			console.error(e)
+		}
+	}
 
 	const commit = useCallback((next: Wall[]) => {
 		history.current.push(JSON.stringify(next))

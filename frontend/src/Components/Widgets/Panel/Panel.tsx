@@ -13,8 +13,8 @@ interface Props {
 	onClear: () => void
 	rooms: Room[]
 	onRenameRoom: (key: string, name: string) => void
-	availableDevices: Device[]
-	onAddDevice: (device: Device) => void
+	availableDevices?: Device[]
+	onAddDevice?: (device: Device) => void
 }
 
 export const Panel = (p: Props) => {
@@ -48,25 +48,28 @@ export const Panel = (p: Props) => {
 			<button className={styles.btn} onClick={p.onClear}>
 				Очистить всё
 			</button>
-
-			<h3 className={styles.sectionTitle}>Устройства API</h3>
-			<div className={styles.devicesList}>
-				{p.availableDevices.length === 0 && (
-					<span className={styles.noDevices}>Все устройства добавлены</span>
-				)}
-				{p.availableDevices.map(dev => (
-					<button
-						key={dev.id}
-						onClick={() => p.onAddDevice(dev)}
-						className={styles.deviceBtn}
-					>
-						<div className={styles.deviceName}>
-							{dev.type.includes('cherry') && <DropsIcon />}
-							{dev.name}
-						</div>
-					</button>
-				))}
-			</div>
+			{p.availableDevices && (
+				<>
+					<h3 className={styles.sectionTitle}>Устройства API</h3>
+					<div className={styles.devicesList}>
+						{p.availableDevices.length === 0 && (
+							<span className={styles.noDevices}>Все устройства добавлены</span>
+						)}
+						{p.availableDevices.map(dev => (
+							<button
+								key={dev.id}
+								onClick={() => p.onAddDevice && p.onAddDevice(dev)}
+								className={styles.deviceBtn}
+							>
+								<div className={styles.deviceName}>
+									{dev.type.includes('cherry') && <DropsIcon />}
+									{dev.name}
+								</div>
+							</button>
+						))}
+					</div>
+				</>
+			)}
 
 			<h3 className={styles.sectionTitle}>Комнаты</h3>
 			<div className={styles.roomsWrapper}>

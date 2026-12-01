@@ -1,4 +1,30 @@
-export type EditorInterface = 'build' | 'furnish' | 'view'
+export type EditorMode = 'build' | 'furnish' | 'view'
+
+export interface CanvasProps {
+	editMode: EditorMode
+	walls: Wall[]
+	rooms: Room[]
+	tool: Tool
+	gridSize: number
+	thickness: number
+	view: ViewBox
+	setView: (v: ViewBox) => void
+	onAddWall: (a: Point, b: Point, type: 'wall' | 'door') => void
+	onDeleteWall: (w: Wall) => void
+	onRenameRoom: (key: string, name: string) => void
+	onStartRename: (key: string) => void
+	promptRoomKey: string | null
+	onPromptDone: () => void
+	onZoom: (factor: number) => void
+	devices: PlacedDevice[]
+	onDeviceMove: (id: string, pos: Point) => void
+	onMoveRoomName: (key: string, offset: Point) => void
+	onDeviceClick: (
+		device: PlacedDevice,
+		screenX: number,
+		screenY: number,
+	) => void
+}
 
 export interface Point {
 	x: number

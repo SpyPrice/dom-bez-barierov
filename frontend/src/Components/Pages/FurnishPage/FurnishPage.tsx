@@ -1,0 +1,266 @@
+import { yandexApi, type DevicesResponse } from '@/Api/yandexApi'
+import DropsIcon from '@/Assets/Drops.svg?react'
+import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
+import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
+import Canvas from '@/Components/Widgets/Canvas'
+import DeviceMenu from '@/Components/Widgets/DeviceMenu'
+import { useHistory } from '@/Hooks/useHistory'
+
+import { useLocalStorage } from '@/Hooks/useLocalStorage'
+import type {
+	Device,
+	PlacedDevice,
+	Point,
+	Room,
+	ViewBox,
+} from '@/Types/mapEditorTypes'
+import { MAP_SIZE } from '@/Utils/units'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import styles from './FurnishPage.module.scss'
+
+export const FurnishPage = () => {
+	const { walls } = useHistory([])
+	const [rooms] = useLocalStorage<Room[]>('rooms', [])
+
+	const [view, setView] = useState<ViewBox>({
+		x: 750,
+		y: 750,
+		w: 500,
+		h: 200,
+	})
+
+	const mapRef = useRef<HTMLDivElement>(null)
+
+	const [apiData, setApiData] = useState<DevicesResponse | null>(null)
+	const [placedDevices, setPlacedDevices] = useLocalStorage<PlacedDevice[]>(
+		'placedDevices',
+		[],
+	)
+	const [selectedDevice, setSelectedDevice] = useState<{
+		device: PlacedDevice
+		x: number
+		y: number
+	} | null>(null)
+
+	const navigator = useNavigate()
+
+	useEffect(() => {
+		resetView()
+	}, [])
+
+	const handleClear = () => {}
+
+	const getDevices = async () => {
+		const data: any = await yandexApi.userInfo()
+		setApiData(data)
+	}
+
+	useEffect(() => {
+		getDevices()
+	}, [])
+
+	const resetView = useCallback(() => {
+		if (!walls.length) {
+			setView({ x: 750, y: 750, w: 500, h: 200 })
+			return
+		}
+		let minX = Infinity,
+			minY = Infinity,
+			maxX = -Infinity,
+			maxY = -Infinity
+		for (const w of walls) {
+			for (const p of [w.a, w.b]) {
+				minX = Math.min(minX, p.x)
+				maxX = Math.max(maxX, p.x)
+				minY = Math.min(minY, p.y)
+				maxY = Math.max(maxY, p.y)
+			}
+		}
+		const pad = 60
+		minX -= pad
+		minY -= pad
+		maxX += pad
+		maxY += pad
+		const w = maxX - minX
+		const h = maxY - minY
+		const ratio = window.innerWidth / window.innerHeight
+		if (w / h > ratio) {
+			const nh = w / ratio
+			setView({ x: minX, y: minY - (nh - h) / 2, w, h: nh })
+		} else {
+			const nw = h * ratio
+			setView({ x: minX - (nw - w) / 2, y: minY, w: nw, h })
+		}
+	}, [walls])
+
+	// Функция для кнопок зума
+	const handleZoom = (factor: number) => {
+		setView(prev => {
+			const nw = Math.min(MAP_SIZE, Math.max(200, prev.w * factor))
+			const realFactor = nw / prev.w
+
+			const cx = prev.x + prev.w / 2
+			const cy = prev.y + prev.h / 2
+
+			return {
+				x: cx - (cx - prev.x) * realFactor,
+				y: cy - (cy - prev.y) * realFactor,
+				w: nw,
+				h: prev.h * realFactor,
+			}
+		})
+	}
+
+	// Логика устройств
+
+	// Добавление устройства на карту (в центр экрана)
+	const handleAddDevice = (device: Device) => {
+		setPlacedDevices(prev => [
+			...prev,
+			{
+				...device,
+				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
+			},
+		])
+	}
+
+	// Перемещение устройства
+	const handleDeviceMove = (id: string, pos: Point) => {
+		setPlacedDevices(prev =>
+			prev.map(d => (d.id === id ? { ...d, position: pos } : d)),
+		)
+	}
+
+	// Клик по устройству (открытие меню)
+	const handleDeviceClick = (device: PlacedDevice, x: number, y: number) => {
+		setSelectedDevice({ device, x, y })
+	}
+
+	// Переключение состояния
+	const handleToggleDevice = (id: string) => {
+		setPlacedDevices(prev =>
+			prev.map(d => {
+				if (d.id !== id) return d
+
+				const newCapabilities = d.capabilities.map(cap => {
+					if (cap.type === 'devices.capabilities.on_off') {
+						return {
+							...cap,
+							state: cap.state
+								? { ...cap.state, value: !cap.state.value }
+								: null,
+						}
+					}
+					return cap
+				})
+
+				return { ...d, capabilities: newCapabilities }
+			}),
+		)
+
+		// Обновляем меню, если оно открыто
+		if (selectedDevice && selectedDevice.device.id === id) {
+			const updatedDev = placedDevices.find(d => d.id === id)
+			if (updatedDev) {
+				setSelectedDevice({
+					...selectedDevice,
+					device: { ...updatedDev, capabilities: updatedDev.capabilities },
+				})
+			}
+		}
+	}
+
+	// Устройства, которые еще не добавлены на карту
+	const availableDevices =
+		apiData?.devices.filter(d => !placedDevices.some(pd => pd.id === d.id)) ||
+		[]
+
+	return (
+		<div className={styles.container}>
+			<div className={styles.top}>
+				<h2>Режим редактирования устройств</h2>
+			</div>
+			<div className={styles.bottom}>
+				<div className={styles.map} ref={mapRef}>
+					<div className={styles.historyControls}>
+						<button onClick={() => handleZoom(0.9)}>
+							<ZoomPlusIcon />
+						</button>
+						<button onClick={() => handleZoom(1.1)}>
+							<ZoomMinusIcon />
+						</button>
+					</div>
+					<Canvas
+						className={styles.canvas}
+						editMode='furnish'
+						walls={walls}
+						rooms={rooms}
+						gridSize={20}
+						thickness={8}
+						view={view}
+						setView={setView}
+						devices={placedDevices}
+						onDeviceMove={handleDeviceMove}
+						onDeviceClick={handleDeviceClick}
+					/>
+				</div>
+				<div className={styles.panel}>
+					<button onClick={handleClear}>Стереть всё</button>
+					<button onClick={resetView}>Вписать карту в экран</button>
+					<button onClick={() => navigator('/')}>Сохранить</button>
+
+					{availableDevices && (
+						<>
+							<h3 className={styles.sectionTitle}>Устройства API</h3>
+							<div className={styles.devicesList}>
+								{availableDevices.length === 0 && (
+									<span className={styles.noDevices}>
+										Все устройства добавлены
+									</span>
+								)}
+								{availableDevices.map(dev => (
+									<button
+										key={dev.id}
+										onClick={() => handleAddDevice && handleAddDevice(dev)}
+										className={styles.deviceBtn}
+									>
+										<div className={styles.deviceName}>
+											{dev.type.includes('cherry') && <DropsIcon />}
+											{dev.name}
+										</div>
+									</button>
+								))}
+							</div>
+						</>
+					)}
+				</div>
+
+				{/* Всплывающее меню устройства */}
+				{selectedDevice && apiData && (
+					<DeviceMenu
+						device={placedDevices.find(d => d.id === selectedDevice.device.id)!}
+						rooms={apiData.rooms}
+						x={selectedDevice.x}
+						y={selectedDevice.y}
+						onClose={() => setSelectedDevice(null)}
+						onToggle={handleToggleDevice}
+					/>
+				)}
+
+				{/* <Panel
+					tool={tool}
+					setTool={setTool}
+					onUndo={handleUndo}
+					onRedo={handleRedo}
+					onResetView={resetView}
+					onClear={handleClear}
+					rooms={rooms}
+					onRenameRoom={handleRenameRoom}
+				/> */}
+			</div>
+		</div>
+	)
+}
+
+export default FurnishPage

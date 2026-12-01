@@ -1,3 +1,112 @@
 .container {
-  // Add your styles here
+	height: 100vh;
+	padding: 25px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	box-sizing: border-box;
+}
+
+.top {
+	width: 100%;
+	height: 65px;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	flex-shrink: 0;
+	background: #c3cabb;
+	border: 5px solid #475c2d;
+	border-radius: 50px;
+	h2 {
+		font-size: 25px;
+	}
+}
+
+.bottom {
+	flex: 1;
+	display: flex;
+	gap: 10px;
+	min-height: 0;
+}
+
+.map {
+	flex: 1;
+	min-width: 0;
+	background: #c3cabb;
+	border: 5px solid #475c2d;
+	border-radius: 50px;
+	padding: 38px;
+	display: flex;
+	position: relative;
+}
+
+.canvas {
+	flex: 1;
+	min-height: 0;
+	width: 100%;
+	border-radius: 12px;
+	background: #c3cabb;
+}
+
+.panel {
+	width: 375px;
+	background: #c3cabb;
+	border: 5px solid #475c2d;
+	border-radius: 50px;
+}
+
+.historyControls {
+	position: absolute;
+	top: 50%;
+	right: 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	background: #c3cabb;
+	border-radius: 200px;
+	padding: 10px;
+	transform: translateY(-50%);
+	z-index: 10;
+
+	button {
+		height: 50px;
+		width: 50px;
+		border-radius: 50%;
+		border: none;
+		padding: 14px;
+		cursor: pointer;
+
+		svg {
+			height: 100%;
+			width: 100%;
+		}
+	}
+}
+
+.zoomControls {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	background: #c3cabb;
+	border-radius: 200px;
+	padding: 10px;
+	transform: translateY(-50%);
+	z-index: 10;
+
+	button {
+		height: 50px;
+		width: 50px;
+		border-radius: 50%;
+		border: none;
+		padding: 14px;
+		cursor: pointer;
+
+		svg {
+			height: 100%;
+			width: 100%;
+		}
+	}
 }

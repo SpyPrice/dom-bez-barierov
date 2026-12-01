@@ -1,5 +1,6 @@
-import { formatArea } from '@/Utils/units'
+import { formatArea, MAP_SIZE } from '@/Utils/units'
 import type {
+	EditorMode,
 	PlacedDevice,
 	Point,
 	Room,
@@ -18,24 +19,26 @@ import {
 import styles from './Canvas.module.scss'
 
 interface Props {
+	className?: string
+	editMode: EditorMode
 	walls: Wall[]
 	rooms: Room[]
-	tool: Tool
+	tool?: Tool
 	gridSize: number
 	thickness: number
 	view: ViewBox
 	setView: (v: ViewBox) => void
-	onAddWall: (a: Point, b: Point, type: 'wall' | 'door') => void
-	onDeleteWall: (w: Wall) => void
-	onRenameRoom: (key: string, name: string) => void
-	onStartRename: (key: string) => void
-	promptRoomKey: string | null
-	onPromptDone: () => void
-	onZoom: (factor: number) => void
-	devices: PlacedDevice[]
-	onDeviceMove: (id: string, pos: Point) => void
-	onMoveRoomName: (key: string, offset: Point) => void
-	onDeviceClick: (
+	onAddWall?: (a: Point, b: Point, type: 'wall' | 'door') => void
+	onDeleteWall?: (w: Wall) => void
+	onRenameRoom?: (key: string, name: string) => void
+	onStartRename?: (key: string) => void
+	promptRoomKey?: string | null
+	onPromptDone?: () => void
+	onZoom?: (factor: number) => void
+	devices?: PlacedDevice[]
+	onDeviceMove?: (id: string, pos: Point) => void
+	onMoveRoomName?: (key: string, offset: Point) => void
+	onDeviceClick?: (
 		device: PlacedDevice,
 		screenX: number,
 		screenY: number,
@@ -43,24 +46,26 @@ interface Props {
 }
 
 export const Canvas = ({
+	className,
+	editMode,
 	walls,
 	rooms,
-	tool,
+	tool = 'wall',
 	gridSize,
 	thickness,
 	view,
 	setView,
-	onAddWall,
-	onDeleteWall,
-	onRenameRoom,
-	onStartRename,
-	promptRoomKey,
-	onPromptDone,
-	onZoom,
-	devices,
-	onDeviceMove,
-	onDeviceClick,
-	onMoveRoomName,
+	onAddWall = () => {},
+	onDeleteWall = () => {},
+	onRenameRoom = () => {},
+	onStartRename = () => {},
+	promptRoomKey = null,
+	onPromptDone = () => {},
+	onZoom = () => {},
+	devices = [],
+	onDeviceMove = () => {},
+	onDeviceClick = () => {},
+	onMoveRoomName = () => {},
 }: Props) => {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const erasing = useRef(false)
@@ -121,9 +126,17 @@ export const Canvas = ({
 				setZoom(view.w / svgRef.current.clientWidth)
 			}
 		}
+
 		updateZoom()
+
+		const observer = new ResizeObserver(updateZoom)
+		if (svgRef.current) observer.observe(svgRef.current)
+
 		window.addEventListener('resize', updateZoom)
-		return () => window.removeEventListener('resize', updateZoom)
+		return () => {
+			observer.disconnect()
+			window.removeEventListener('resize', updateZoom)
+		}
 	}, [view.w])
 
 	// Синхронизируем с родителем для панели
@@ -139,6 +152,25 @@ export const Canvas = ({
 		pt.y = e.clientY
 		const m = pt.matrixTransform(svg.getScreenCTM()!.inverse())
 		return { x: m.x, y: m.y }
+	}
+
+	// Ограничиваем точку пределами карты
+	const clampPointToMap = (p: Point): Point => ({
+		x: Math.max(0, Math.min(MAP_SIZE, p.x)),
+		y: Math.max(0, Math.min(MAP_SIZE, p.y)),
+	})
+
+	// Ограничиваем ViewBox пределами карты
+	const clampView = (v: ViewBox): ViewBox => {
+		// Нельзя приблизиться сильнее, чем 200 единиц
+		const w = Math.max(200, Math.min(MAP_SIZE, v.w))
+		const h = Math.max(200, Math.min(MAP_SIZE, v.h))
+
+		// Камера не может выйти за края карты
+		const x = Math.max(0, Math.min(MAP_SIZE - w, v.x))
+		const y = Math.max(0, Math.min(MAP_SIZE - h, v.y))
+
+		return { x, y, w, h }
 	}
 
 	const snapToEndpoint = (
@@ -215,28 +247,30 @@ export const Canvas = ({
 		if (pinch.current) return
 
 		// 1. Перетаскивание названия комнаты
-		const nameNode = (e.target as Element).closest('[data-room-name]')
-		if (nameNode && (e.button === 0 || e.pointerType === 'touch')) {
-			const key = nameNode.getAttribute('data-room-name')!
-			const room = rooms.find(r => r.key === key)
-			if (room) {
-				const c = centroid(room.polygon)
-				const baseOffset = room.nameOffset ?? { x: 0, y: 0 }
-				const worldP = toWorld(e)
-				// позиция имени в мире: centroid + offset
-				const namePos = { x: c.x + baseOffset.x, y: c.y + baseOffset.y }
-				setDragName({
-					key,
-					offset: {
-						x: worldP.x - namePos.x,
-						y: worldP.y - namePos.y,
-					},
-					startOffset: baseOffset,
-					sx: e.clientX,
-					sy: e.clientY,
-				})
-				svgRef.current!.setPointerCapture(e.pointerId)
-				return
+		if (editMode === 'build') {
+			const nameNode = (e.target as Element).closest('[data-room-name]')
+			if (nameNode && (e.button === 0 || e.pointerType === 'touch')) {
+				const key = nameNode.getAttribute('data-room-name')!
+				const room = rooms.find(r => r.key === key)
+				if (room) {
+					const c = centroid(room.polygon)
+					const baseOffset = room.nameOffset ?? { x: 0, y: 0 }
+					const worldP = toWorld(e)
+					// позиция имени в мире: centroid + offset
+					const namePos = { x: c.x + baseOffset.x, y: c.y + baseOffset.y }
+					setDragName({
+						key,
+						offset: {
+							x: worldP.x - namePos.x,
+							y: worldP.y - namePos.y,
+						},
+						startOffset: baseOffset,
+						sx: e.clientX,
+						sy: e.clientY,
+					})
+					svgRef.current!.setPointerCapture(e.pointerId)
+					return
+				}
 			}
 		}
 
@@ -246,18 +280,31 @@ export const Canvas = ({
 			const id = deviceNode.getAttribute('data-device-id')!
 			const dev = devices.find(d => d.id === id)
 			if (dev) {
-				const worldP = toWorld(e)
-				setDragDevice({
-					id,
-					offset: {
-						x: worldP.x - dev.position.x,
-						y: worldP.y - dev.position.y,
-					},
-					sx: e.clientX,
-					sy: e.clientY,
-				})
-				svgRef.current!.setPointerCapture(e.pointerId)
-				return
+				if (editMode === 'view') {
+					setDragDevice({
+						id,
+						offset: { x: 0, y: 0 },
+						sx: e.clientX,
+						sy: e.clientY,
+					})
+					svgRef.current!.setPointerCapture(e.pointerId)
+					return
+				}
+
+				if (editMode === 'furnish') {
+					const worldP = toWorld(e)
+					setDragDevice({
+						id,
+						offset: {
+							x: worldP.x - dev.position.x,
+							y: worldP.y - dev.position.y,
+						},
+						sx: e.clientX,
+						sy: e.clientY,
+					})
+					svgRef.current!.setPointerCapture(e.pointerId)
+					return
+				}
 			}
 		}
 
@@ -270,23 +317,27 @@ export const Canvas = ({
 		}
 
 		// 4. Ластик
-		if (tool === 'eraser') {
-			if (e.button !== 0 && e.pointerType !== 'touch') return
-			erasing.current = true
-			eraseAt(e.clientX, e.clientY)
-			svgRef.current!.setPointerCapture(e.pointerId)
-			return
+		if (editMode === 'build') {
+			if (tool === 'eraser') {
+				if (e.button !== 0 && e.pointerType !== 'touch') return
+				erasing.current = true
+				eraseAt(e.clientX, e.clientY)
+				svgRef.current!.setPointerCapture(e.pointerId)
+				return
+			}
 		}
 
 		// 5. Рисование стен/дверей
-		if (e.button !== 0 && e.pointerType !== 'touch') return
-		// Не рисуем дверь/стену, если tool некорректный
-		if (tool !== 'wall' && tool !== 'door') return
+		if (editMode === 'build') {
+			if (e.button !== 0 && e.pointerType !== 'touch') return
+			// Не рисуем дверь/стену, если tool некорректный
+			if (tool !== 'wall' && tool !== 'door') return
 
-		const p = snapPoint(toWorld(e), gridSize)
-		const start = snapToEndpoint(p)
-		setDrag({ start, current: start, sx: e.clientX, sy: e.clientY })
-		svgRef.current!.setPointerCapture(e.pointerId)
+			const p = snapPoint(toWorld(e), gridSize)
+			const start = snapToEndpoint(p)
+			setDrag({ start, current: start, sx: e.clientX, sy: e.clientY })
+			svgRef.current!.setPointerCapture(e.pointerId)
+		}
 	}
 
 	const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -304,7 +355,7 @@ export const Canvas = ({
 
 			if (pinch.current.dist > 0 && d > 0) {
 				const factor = pinch.current.dist / d
-				const nw = Math.min(20000, Math.max(200, pinch.current.view.w * factor))
+				const nw = Math.min(2000, Math.max(200, pinch.current.view.w * factor))
 				const realFactor = nw / pinch.current.view.w
 				const c = pinch.current.center
 
@@ -319,24 +370,26 @@ export const Canvas = ({
 					y -= (cy - twoFingerPan.current.y) * scale
 				}
 
-				setView({
-					x,
-					y,
-					w: nw,
-					h: pinch.current.view.h * realFactor,
-				})
+				setView(
+					clampView({
+						x,
+						y,
+						w: nw,
+						h: pinch.current.view.h * realFactor,
+					}),
+				)
 			}
 			return
 		}
 
 		// Ластик (протяжка)
-		if (erasing.current) {
+		if (editMode === 'build' && erasing.current) {
 			eraseAt(e.clientX, e.clientY)
 			return
 		}
 
 		// Перетаскивание имени комнаты
-		if (dragName) {
+		if (editMode === 'build' && dragName) {
 			const p = toWorld(e)
 			const room = rooms.find(r => r.key === dragName.key)
 			if (!room) return
@@ -355,32 +408,37 @@ export const Canvas = ({
 		}
 
 		// Перетаскивание устройства
-		if (dragDevice) {
+		if (editMode === 'furnish' && dragDevice) {
 			const p = toWorld(e)
-			onDeviceMove(dragDevice.id, {
+			const clampedPos = clampPointToMap({
 				x: p.x - dragDevice.offset.x,
 				y: p.y - dragDevice.offset.y,
 			})
+			onDeviceMove(dragDevice.id, clampedPos)
 			return
 		}
 
 		// Панорамирование (только СКМ)
 		if (pan) {
 			const scale = view.w / (svgRef.current!.clientWidth || 1)
-			setView({
-				...view,
-				x: pan.view.x - (e.clientX - pan.x) * scale,
-				y: pan.view.y - (e.clientY - pan.y) * scale,
-			})
+			setView(
+				clampView({
+					...view,
+					x: pan.view.x - (e.clientX - pan.x) * scale,
+					y: pan.view.y - (e.clientY - pan.y) * scale,
+				}),
+			)
 			return
 		}
 
 		// Рисование стен
-		if (!drag) return
-		let p = snapPoint(toWorld(e), gridSize)
-		p = snapToEndpoint(p, 14, drag.start)
-		if (e.shiftKey) p = constrainOrtho(drag.start, p)
-		setDrag({ ...drag, current: p })
+		if (editMode === 'build' && drag) {
+			let p = snapPoint(toWorld(e), gridSize)
+			p = snapToEndpoint(p, 14, drag.start)
+			if (e.shiftKey) p = constrainOrtho(drag.start, p)
+			p = clampPointToMap(p)
+			setDrag({ ...drag, current: p })
+		}
 	}
 
 	const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -394,21 +452,21 @@ export const Canvas = ({
 		}
 
 		// Отпускание имени комнаты
-		if (dragName) {
+		if (editMode === 'build' && dragName) {
 			const moved =
 				Math.hypot(e.clientX - dragName.sx, e.clientY - dragName.sy) > 4
 			if (!moved) {
 				// Это клик — открываем ввод имени
 				onStartRename(dragName.key)
-				const room = rooms.find(r => r.key === dragName.key)
-				if (room) onRenameRoom(room.key, room.name ?? '')
+				// const room = rooms.find(r => r.key === dragName.key)
+				// if (room) onRenameRoom(room.key, room.name ?? '')
 			}
 			setDragName(null)
 			return
 		}
 
 		// Ластик
-		if (erasing.current) {
+		if (editMode === 'build' && erasing.current) {
 			erasing.current = false
 			return
 		}
@@ -437,13 +495,14 @@ export const Canvas = ({
 		}
 
 		// Окончание рисования стены
-		if (!drag) return
-		const { start, current, sx, sy } = drag
-		const moved = Math.hypot(e.clientX - sx, e.clientY - sy) > 4
-		setDrag(null)
-		if (moved && dist(start, current) > 2) {
-			if (tool === 'wall' || tool === 'door') {
-				onAddWall(start, current, tool)
+		if (editMode === 'build' && drag) {
+			const { start, current, sx, sy } = drag
+			const moved = Math.hypot(e.clientX - sx, e.clientY - sy) > 4
+			setDrag(null)
+			if (moved && dist(start, current) > 2) {
+				if (tool === 'wall' || tool === 'door') {
+					onAddWall(start, current, tool)
+				}
 			}
 		}
 	}
@@ -485,7 +544,7 @@ export const Canvas = ({
 			e.preventDefault()
 			const p = toWorld(e)
 			const factor = e.deltaY < 0 ? 0.9 : 1.1
-			const nw = Math.min(20000, Math.max(200, view.w * factor))
+			const nw = Math.min(MAP_SIZE, Math.max(200, view.w * factor))
 			const realFactor = nw / view.w
 			setView({
 				x: p.x - (p.x - view.x) * realFactor,
@@ -515,17 +574,31 @@ export const Canvas = ({
 
 	const isGrabbing = !!dragDevice || !!pan
 
+	// Вычисляем курсор в зависимости от режима и инструмента
+	const getCursor = () => {
+		if (isGrabbing) return 'grabbing'
+		if (editMode === 'build') {
+			if (tool === 'eraser') return 'cell'
+			return 'crosshair'
+		}
+		if (editMode === 'furnish') return 'grab'
+		return 'default'
+	}
+
 	return (
 		<svg
 			ref={svgRef}
 			viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
-			className={`${styles.svg} ${isGrabbing ? styles.grabbing : ''}`}
+			className={`${styles.svg} ${className || ''}`}
 			onPointerDown={handlePointerDown}
 			onPointerMove={handlePointerMove}
 			onPointerUp={handlePointerUp}
 			onPointerCancel={handlePointerCancel}
 			onContextMenu={handleContextMenu}
-			style={{ touchAction: 'none' }}
+			style={{
+				touchAction: 'none',
+				cursor: getCursor(),
+			}}
 		>
 			<defs>
 				<pattern
@@ -537,18 +610,12 @@ export const Canvas = ({
 					<path
 						d={`M ${gridSize} 0 L 0 0 0 ${gridSize}`}
 						fill='none'
-						stroke='#e3e3e3'
+						stroke='#475c2d'
 						strokeWidth={1}
 					/>
 				</pattern>
 			</defs>
-			<rect
-				x={-100000}
-				y={-100000}
-				width={200000}
-				height={200000}
-				fill='url(#grid)'
-			/>
+			<rect x={0} y={0} width={MAP_SIZE} height={MAP_SIZE} fill='url(#grid)' />
 
 			{/* rooms */}
 			<g>
@@ -557,24 +624,30 @@ export const Canvas = ({
 					return (
 						<g key={room.key}>
 							<polygon points={pts} className={styles.roomPolygon} />
-							{room.name &&
-								(() => {
-									const c = centroid(room.polygon)
-									const off = room.nameOffset ?? { x: 0, y: 0 }
-									const nx = c.x + off.x
-									const ny = c.y + off.y
-									return (
-										<>
-											<text
-												x={nx}
-												y={ny}
-												fontSize={13 * zoom}
-												className={styles.roomName}
-												data-room-name={room.key}
-												style={{ cursor: 'move', userSelect: 'none' }}
-											>
-												{room.name}
-											</text>
+							{(() => {
+								const c = centroid(room.polygon)
+								const off = room.nameOffset ?? { x: 0, y: 0 }
+								const nx = c.x + off.x
+								const ny = c.y + off.y
+								return (
+									<>
+										<text
+											x={nx}
+											y={ny}
+											fontSize={15 * zoom}
+											className={styles.roomName}
+											data-room-name={room.key}
+											style={{
+												cursor: editMode === 'build' ? 'move' : 'default',
+												userSelect: 'none',
+												pointerEvents: editMode === 'build' ? 'auto' : 'none',
+											}}
+										>
+											{!room.name || room.name == ''
+												? 'Назовите комнату'
+												: room.name}
+										</text>
+										{editMode == 'build' && (
 											<text
 												x={nx}
 												y={ny + 14 * zoom}
@@ -584,9 +657,10 @@ export const Canvas = ({
 											>
 												{formatArea(room.area)}
 											</text>
-										</>
-									)
-								})()}
+										)}
+									</>
+								)
+							})()}
 						</g>
 					)
 				})}
@@ -610,60 +684,62 @@ export const Canvas = ({
 						/>
 					),
 				)}
-				{walls.map((w, i) =>
-					[w.a, w.b].map((e, j) => (
-						<circle
-							key={`${i}-${j}`}
-							cx={e.x}
-							cy={e.y}
-							r={3 * zoom}
-							className={styles.wallNode}
-						/>
-					)),
-				)}
+				{editMode == 'build' &&
+					walls.map((w, i) =>
+						[w.a, w.b].map((e, j) => (
+							<circle
+								key={`${i}-${j}`}
+								cx={e.x}
+								cy={e.y}
+								r={3 * zoom}
+								className={styles.wallNode}
+							/>
+						)),
+					)}
 			</g>
 
 			{/* devices */}
 			<g>
-				{devices.map(dev => {
-					let color = '#9e9e9e' // По умолчанию серый
-					if (dev.type.includes('socket')) color = '#ff9800' // Оранжевый для розеток
-					if (dev.type.includes('light')) color = '#2196f3' // Синий для лампочек
+				{editMode != 'build' &&
+					devices.map(dev => {
+						let color = '#9e9e9e' // По умолчанию серый
+						if (dev.type.includes('socket')) color = '#ff9800' // Оранжевый для розеток
+						if (dev.type.includes('light')) color = '#2196f3' // Синий для лампочек
 
-					return (
-						<g
-							key={dev.id}
-							transform={`translate(${dev.position.x}, ${dev.position.y})`}
-						>
-							{/* Тень для объема */}
-							<circle
-								cx={2 * zoom}
-								cy={2 * zoom}
-								r={10 * zoom}
-								className={styles.deviceShadow}
-							/>
-							{/* Сам кружок */}
-							<circle
-								cx={0}
-								cy={0}
-								r={10 * zoom}
-								fill={color}
-								className={styles.deviceCircle}
-								strokeWidth={2 * zoom}
-								data-device-id={dev.id}
-							/>
-							{/* Буква внутри */}
-							<text
-								x={0}
-								y={4 * zoom}
-								fontSize={10 * zoom}
-								className={styles.deviceLetter}
+						return (
+							<g
+								key={dev.id}
+								transform={`translate(${dev.position.x}, ${dev.position.y})`}
 							>
-								{dev.name.charAt(0).toUpperCase()}
-							</text>
-						</g>
-					)
-				})}
+								{/* Тень для объема */}
+								<circle
+									cx={2 * zoom}
+									cy={2 * zoom}
+									r={10 * zoom}
+									className={styles.deviceShadow}
+								/>
+								{/* Сам кружок */}
+								<circle
+									cx={0}
+									cy={0}
+									r={10 * zoom}
+									fill={color}
+									className={styles.deviceCircle}
+									strokeWidth={2 * zoom}
+									data-device-id={dev.id}
+								/>
+								{/* Буква внутри */}
+								<text
+									x={0}
+									y={4 * zoom}
+									fontSize={10 * zoom}
+									className={styles.deviceLetter}
+								>
+									{dev.name.charAt(0).toUpperCase()}
+								</text>
+							</g>
+						)
+					})}
 			</g>
 
 			{/* preview */}
@@ -690,7 +766,7 @@ export const Canvas = ({
 							x={nx - 90 * zoom}
 							y={ny - 16 * zoom}
 							width={180 * zoom}
-							height={34 * zoom}
+							height={38 * zoom}
 						>
 							<input
 								autoFocus
@@ -699,18 +775,22 @@ export const Canvas = ({
 									fontSize: 13 * zoom,
 								}}
 								className={styles.promptInput}
+								defaultValue={promptRoom.name ?? ''}
+								onChange={e => {
+									onRenameRoom(promptRoom.key, e.target.value)
+								}}
 								onKeyDown={e => {
 									if (e.key === 'Enter') {
-										const v =
-											(e.target as HTMLInputElement).value.trim() || 'Комната'
-										onRenameRoom(promptRoom.key, v)
+										onRenameRoom(promptRoom.key, e.currentTarget.value)
 										onPromptDone()
 									} else if (e.key === 'Escape') {
-										onRenameRoom(promptRoom.key, 'Комната')
 										onPromptDone()
 									}
 								}}
-								onBlur={onPromptDone}
+								onBlur={e => {
+									onRenameRoom(promptRoom.key, e.target.value)
+									onPromptDone()
+								}}
 							/>
 						</foreignObject>
 					)

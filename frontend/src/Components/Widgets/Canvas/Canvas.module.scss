@@ -1,23 +1,22 @@
 .svg {
 	flex: 1;
+	width: 100%;
+	height: 100%;
+	display: block;
 	background: #fafafa;
 	touch-action: none;
 	user-select: none;
-	cursor: crosshair;
 	touch-action: none;
-
-	&.grabbing {
-		cursor: grabbing;
-	}
 }
 
 .roomPolygon {
-	fill: rgba(42, 119, 85, 0.08);
+	fill: #c3cabbdc;
 	pointer-events: none;
 }
 
 .roomName {
-	fill: #2a7;
+	fill: #45573e;
+	font-weight: bold;
 	text-anchor: middle;
 }
 
@@ -28,7 +27,7 @@
 }
 
 .wall {
-	stroke: #222;
+	stroke: #65755f;
 	stroke-linecap: square;
 	pointer-events: stroke;
 }
