@@ -12,6 +12,7 @@ export interface Device {
 	id: string
 	name: string
 	aliases: string[]
+	state?: 'online' | 'offline' | String
 	type: string
 	external_id: string
 	skill_id: string
@@ -38,7 +39,7 @@ export interface Capability {
 	}
 	state: {
 		instance: string
-		value: any // boolean для on_off, number для range, string для mode
+		value: any
 	} | null
 }
 
@@ -47,7 +48,7 @@ export interface Property {
 	reportable: boolean
 	retrievable: boolean
 	parameters: {
-		instance: string // power, voltage, amperage
+		instance: string
 		unit?: string
 		range?: any
 		events?: any
@@ -103,13 +104,19 @@ export const yandexApi = {
 
 	userInfo: () => api.get<DevicesResponse>('/api/v1.0/user/info'),
 
+	//метод для получения статуса конкретного устройства
+	//(только обращаясь отдельно к нему можно вытащить онлайн оно или нет)
+	getDeviceById: async (deviceId: string): Promise<any> => {
+		return api.get(`/api/v1.0/devices/${deviceId}`)
+	},
+
 	setCapability: (
 		deviceId: any,
 		capabilityType: any,
 		instance: any,
 		value: any,
 	) => {
-		api.post<DevicesResponse>('/api/v1.0/devices/actions', {
+		return api.post<DevicesResponse>('/api/v1.0/devices/actions', {
 			devices: [
 				{
 					id: deviceId,

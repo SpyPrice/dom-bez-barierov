@@ -91,6 +91,7 @@ export interface Device {
 	household_id: string
 	room: string | null
 	groups: string[]
+	state?: "online" | "offline" | String
 	capabilities: Capability[]
 	properties: Property[]
 	device_info?: {
