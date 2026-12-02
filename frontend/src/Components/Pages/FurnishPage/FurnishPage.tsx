@@ -3,9 +3,9 @@ import DropsIcon from '@/Assets/Drops.svg?react'
 import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
 import Canvas from '@/Components/Widgets/Canvas'
-import DeviceMenu from '@/Components/Widgets/DeviceMenu'
 import { useHistory } from '@/Hooks/useHistory'
 
+import DeviceMenu from '@/Components/Widgets/DeviceMenu'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
 	Device,
@@ -150,37 +150,66 @@ export const FurnishPage = () => {
 	}
 
 	// Переключение состояния
-	const handleToggleDevice = (id: string) => {
+	// const handleToggleDevice = (id: string) => {
+	// 	setPlacedDevices(prev =>
+	// 		prev.map(d => {
+	// 			if (d.id !== id) return d
+
+	// 			const newCapabilities = d.capabilities.map(cap => {
+	// 				if (cap.type === 'devices.capabilities.on_off') {
+	// 					return {
+	// 						...cap,
+	// 						state: cap.state
+	// 							? { ...cap.state, value: !cap.state.value }
+	// 							: null,
+	// 					}
+	// 				}
+	// 				return cap
+	// 			})
+
+	// 			return { ...d, capabilities: newCapabilities }
+	// 		}),
+	// 	)
+
+	// 	// Обновляем меню, если оно открыто
+	// 	if (selectedDevice && selectedDevice.device.id === id) {
+	// 		const updatedDev = placedDevices.find(d => d.id === id)
+	// 		if (updatedDev) {
+	// 			setSelectedDevice({
+	// 				...selectedDevice,
+	// 				device: { ...updatedDev, capabilities: updatedDev.capabilities },
+	// 			})
+	// 		}
+	// 	}
+	// }
+	const handleUpdateState = (
+		id: string,
+		capType: string,
+		instance: string,
+		value: any,
+	) => {
 		setPlacedDevices(prev =>
 			prev.map(d => {
 				if (d.id !== id) return d
-
 				const newCapabilities = d.capabilities.map(cap => {
-					if (cap.type === 'devices.capabilities.on_off') {
+					if (cap.type === capType && cap.parameters.instance === instance) {
 						return {
 							...cap,
-							state: cap.state
-								? { ...cap.state, value: !cap.state.value }
-								: null,
+							state: cap.state ? { ...cap.state, value } : { instance, value },
 						}
 					}
 					return cap
 				})
-
 				return { ...d, capabilities: newCapabilities }
 			}),
 		)
 
-		// Обновляем меню, если оно открыто
+		// Обновляем меню/панель, если оно открыто
 		if (selectedDevice && selectedDevice.device.id === id) {
-			const updatedDev = placedDevices.find(d => d.id === id)
-			if (updatedDev) {
-				setSelectedDevice({
-					...selectedDevice,
-					device: { ...updatedDev, capabilities: updatedDev.capabilities },
-				})
-			}
+			// ... (код обновления selectedDevice) ...
 		}
+
+		yandexApi.setCapability(id, capType, instance, value)
 	}
 
 	// Устройства, которые еще не добавлены на карту
@@ -191,7 +220,23 @@ export const FurnishPage = () => {
 	return (
 		<div className={styles.container}>
 			<div className={styles.top}>
-				<h2>Режим редактирования устройств</h2>
+				<div className={styles.left}>
+					<h2>Режим редактирования</h2>
+				</div>
+				<div className={styles.right}>
+					<button
+						className={`${styles.buildButton} ${location.pathname == '/build' && styles.active}`}
+						onClick={() => navigator('/build')}
+					>
+						Комнаты
+					</button>
+					<button
+						className={`${styles.furnishButton} ${location.pathname == '/furnish' && styles.active}`}
+						onClick={() => navigator('/furnish')}
+					>
+						Предметы
+					</button>
+				</div>
 			</div>
 			<div className={styles.bottom}>
 				<div className={styles.map} ref={mapRef}>
@@ -220,14 +265,16 @@ export const FurnishPage = () => {
 					/>
 				</div>
 				<div className={styles.panel}>
-					<button onClick={handleClear}>Стереть всё</button>
-					<button onClick={resetView}>Вписать карту в экран</button>
-					<button onClick={() => navigator('/')}>Сохранить</button>
+					<div className={styles.controls}>
+						<button onClick={() => {}} className={styles.active}>
+							Устройства
+						</button>
+						{/* <button onClick={resetView}>Вписать карту в экран</button> */}
+					</div>
 
-					{availableDevices && (
-						<>
-							<h3 className={styles.sectionTitle}>Устройства API</h3>
-							<div className={styles.devicesList}>
+					<div className={styles.devicesList}>
+						{availableDevices && (
+							<>
 								{availableDevices.length === 0 && (
 									<span className={styles.noDevices}>
 										Все устройства добавлены
@@ -245,9 +292,12 @@ export const FurnishPage = () => {
 										</div>
 									</button>
 								))}
-							</div>
-						</>
-					)}
+							</>
+						)}
+					</div>
+					<button className={styles.endButton} onClick={() => navigator('/')}>
+						Завершить редактирование
+					</button>
 				</div>
 
 				{/* Всплывающее меню устройства */}
@@ -258,7 +308,7 @@ export const FurnishPage = () => {
 						x={selectedDevice.x}
 						y={selectedDevice.y}
 						onClose={() => setSelectedDevice(null)}
-						onToggle={handleToggleDevice}
+						onUpdateState={handleUpdateState}
 					/>
 				)}
 

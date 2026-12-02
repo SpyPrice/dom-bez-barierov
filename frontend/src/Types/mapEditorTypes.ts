@@ -99,6 +99,7 @@ export interface Device {
 	skill_id: string
 	household_id: string
 	room: string | null
+	state?: 'online' | 'offline' | String
 	groups: string[]
 	capabilities: Capability[]
 	properties: Property[]

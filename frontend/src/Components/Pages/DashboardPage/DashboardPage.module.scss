@@ -11,14 +11,59 @@
 	width: 100%;
 	height: 65px;
 	display: flex;
-	justify-content: center;
 	align-items: center;
-	flex-shrink: 0;
-	background: #c3cabb;
-	border: 5px solid #475c2d;
-	border-radius: 50px;
+	gap: 10px;
+
 	h2 {
 		font-size: 25px;
+		font-weight: normal;
+	}
+
+	.left {
+		flex: 1;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		background: #c3cabb;
+		border: 5px solid #475c2d;
+		border-radius: 50px;
+		height: 65px;
+		flex-shrink: 0;
+	}
+
+	.right {
+		width: 345px;
+		display: flex;
+		.editButton {
+			position: relative;
+			width: 100%;
+			display: flex;
+			align-items: center;
+			background: #c3cabb;
+			border: 5px solid #475c2d;
+			border-radius: 50px;
+			height: 65px;
+			padding: 0 25px;
+			font-size: 23px;
+			cursor: pointer;
+
+			.editIcon {
+				position: absolute;
+				right: 0;
+				top: 0;
+				display: flex;
+				justify-content: center;
+				align-items: center;
+				height: 55px;
+				width: 55px;
+				background: #d9ddc7;
+				border-radius: 100px;
+
+				svg {
+					height: 42px;
+				}
+			}
+		}
 	}
 }
 
@@ -33,11 +78,24 @@
 	flex: 1;
 	min-width: 0;
 	background: #c3cabb;
+	// background: url('/background.jpg');
 	border: 5px solid #475c2d;
 	border-radius: 50px;
 	padding: 38px;
 	display: flex;
 	position: relative;
+	z-index: 0;
+	overflow: hidden;
+
+	&::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: url('/background.jpg') center / cover no-repeat;
+		opacity: 0.25;
+		z-index: -1;
+		border-radius: inherit;
+	}
 }
 
 .canvas {
@@ -45,7 +103,7 @@
 	min-height: 0;
 	width: 100%;
 	border-radius: 12px;
-	background: #c3cabb;
+	background: transparent;
 }
 
 .panel {

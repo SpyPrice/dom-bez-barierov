@@ -154,3 +154,75 @@ function formatTime(timestamp: number): string {
 		minute: '2-digit',
 	})
 }
+
+/**
+ * Возвращает capability по её типу (например, 'devices.capabilities.range')
+ */
+export function getCapability(
+	device: Device,
+	type: string,
+): Capability | undefined {
+	return device.capabilities?.find(c => c.type === type)
+}
+
+/**
+ * Возвращает человекочитаемое название для инстанса capability (brightness, volume и т.д.)
+ */
+export function getCapabilityInstanceLabel(instance: string): string {
+	const labels: Record<string, string> = {
+		// Range
+		brightness: 'Яркость',
+		volume: 'Громкость',
+		temperature: 'Температура',
+		humidity: 'Влажность',
+		speed: 'Скорость',
+
+		// Mode
+		fan_speed: 'Скорость вентилятора',
+		swing: 'Положение заслонки',
+		thermostat: 'Режим работы',
+		noise_canceling: 'Шумоподавление',
+		work_speed: 'Скорость уборки',
+		tea_mode: 'Режим чая',
+		input_source: 'Источник воды',
+
+		// Toggle
+		backlight: 'Подсветка',
+		pause: 'Пауза',
+		keep_warm: 'Подогрев',
+		mute: 'Звук',
+		controls_locked: 'Блокировка кнопок',
+		ionization: 'Ионизация',
+		oscillation: 'Вращение',
+	}
+	return labels[instance] || instance
+}
+
+// Перевод значений режимов (если API не прислал name)
+export function getModeValueLabel(value: string): string {
+	const labels: Record<string, string> = {
+		auto: 'Авто',
+		normal: 'Нормальный',
+		min: 'Минимальный',
+		max: 'Максимальный',
+		quiet: 'Тихий',
+		turbo: 'Турбо',
+
+		stationary: 'Неподвижно',
+		vertical: 'Вертикально',
+
+		fan_only: 'Вентиляция',
+		cool: 'Охлаждение',
+		heat: 'Обогрев',
+		dry: 'Осушение',
+
+		noise_cancelling_off: 'Выкл',
+		noise_cancelling_transparent: 'Прозрачный',
+		noise_cancelling_adaptive: 'Адаптивный',
+		noise_cancelling_active: 'Активный',
+
+		black_tea: 'Чёрный чай',
+		green_tea: 'Зелёный чай',
+	}
+	return labels[value] || value
+}

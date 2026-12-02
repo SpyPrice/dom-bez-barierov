@@ -7,12 +7,13 @@ import { useHistory } from '@/Hooks/useHistory'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type { Point, Room, Tool, ViewBox, Wall } from '@/Types/mapEditorTypes'
 import { addWallToState, rebuildRooms } from '@/Utils/geometry'
-import { MAP_SIZE } from '@/Utils/units'
+import { formatArea, MAP_SIZE } from '@/Utils/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import styles from './BuildPage.module.scss'
 
 export const BuildPage = () => {
+	const location = useLocation()
 	const { walls, commit, undo, redo } = useHistory([])
 	const [rooms, setRooms] = useLocalStorage<Room[]>('rooms', [])
 	const [tool, setTool] = useState<Tool>('wall')
@@ -158,7 +159,23 @@ export const BuildPage = () => {
 	return (
 		<div className={styles.container}>
 			<div className={styles.top}>
-				<h2>Режим редактирования комнат</h2>
+				<div className={styles.left}>
+					<h2>Режим редактирования</h2>
+				</div>
+				<div className={styles.right}>
+					<button
+						className={`${styles.buildButton} ${location.pathname == '/build' && styles.active}`}
+						onClick={() => navigator('/build')}
+					>
+						Комнаты
+					</button>
+					<button
+						className={`${styles.furnishButton} ${location.pathname == '/furnish' && styles.active}`}
+						onClick={() => navigator('/furnish')}
+					>
+						Предметы
+					</button>
+				</div>
 			</div>
 			<div className={styles.bottom}>
 				<div className={styles.map} ref={mapRef}>
@@ -199,11 +216,28 @@ export const BuildPage = () => {
 					/>
 				</div>
 				<div className={styles.panel}>
-					<button onClick={handleClear}>Стереть всё</button>
-					<button onClick={resetView}>Вписать карту в экран</button>
-					<button onClick={() => setTool('wall')}>Стена</button>
-					<button onClick={() => setTool('eraser')}>Ластик</button>
-					<button onClick={() => navigator('/furnish')}>Сохранить</button>
+					<div className={styles.controls}>
+						<button onClick={handleClear}>Стереть всё</button>
+						<button onClick={resetView}>Вписать карту в экран</button>
+						<button onClick={() => setTool('wall')}>Стена</button>
+						<button onClick={() => setTool('eraser')}>Ластик</button>
+					</div>
+					<div className={styles.rooms}>
+						{rooms.map(room => (
+							<div key={room.key} className={styles.row}>
+								<input
+									value={room.name ?? ''}
+									placeholder='Без названия'
+									onChange={e => handleRenameRoom(room.key, e.target.value)}
+									className={styles.input}
+								/>
+								<span className={styles.area}>{formatArea(room.area)}</span>
+							</div>
+						))}
+					</div>
+					<button className={styles.endButton} onClick={() => navigator('/')}>
+						Завершить редактирование
+					</button>
 				</div>
 
 				{/* <Panel

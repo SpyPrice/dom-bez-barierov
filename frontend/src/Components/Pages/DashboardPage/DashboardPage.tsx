@@ -1,14 +1,18 @@
-import { yandexApi, type DevicesResponse } from '@/Api/yandexApi'
+import EditIcon from '@/Assets/EditIcon.svg?react'
 import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
 import Canvas from '@/Components/Widgets/Canvas'
 import DeviceMenu from '@/Components/Widgets/DeviceMenu'
 import { useHistory } from '@/Hooks/useHistory'
 
+import { yandexApi } from '@/Api/yandexApi'
+import { DeviceSettingsPanel } from '@/Components/Widgets/DeviceSettingsPanel'
+import { useSmartDevices } from '@/Hooks/useDevices'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
 	Device,
 	PlacedDevice,
+	PlacedFurniture,
 	Room,
 	ViewBox,
 } from '@/Types/mapEditorTypes'
@@ -30,7 +34,7 @@ export const DashboardPage = () => {
 
 	const mapRef = useRef<HTMLDivElement>(null)
 
-	const [apiData, setApiData] = useState<DevicesResponse | null>(null)
+	// const [apiData, setApiData] = useState<DevicesResponse | null>(null)
 	const [placedDevices, setPlacedDevices] = useLocalStorage<PlacedDevice[]>(
 		'placedDevices',
 		[],
@@ -40,6 +44,29 @@ export const DashboardPage = () => {
 		x: number
 		y: number
 	} | null>(null)
+	const [settingsDeviceId, setSettingsDeviceId] = useState<string | null>(null)
+	const [placedFurniture] = useLocalStorage<PlacedFurniture[]>(
+		'placedFurniture',
+		[],
+	)
+
+	const { apiData, updatingDevices } = useSmartDevices({}, {}, 3000)
+
+	// Синхронизируем актуальные данные API с устройствами на карте
+	useEffect(() => {
+		if (!apiData) return
+		setPlacedDevices(prev =>
+			prev.map(placedDev => {
+				if (updatingDevices.current.has(placedDev.id)) {
+					return placedDev
+				}
+
+				const freshDev = apiData.devices.find(d => d.id === placedDev.id)
+				if (!freshDev) return placedDev
+				return { ...freshDev, position: placedDev.position }
+			}),
+		)
+	}, [apiData, setPlacedDevices, updatingDevices])
 
 	const navigator = useNavigate()
 
@@ -47,18 +74,14 @@ export const DashboardPage = () => {
 		resetView()
 	}, [])
 
-	const handleClear = () => {
-		setPlacedDevices([])
-	}
+	// const getDevices = async () => {
+	// 	const data: any = await yandexApi.userInfo()
+	// 	setApiData(data)
+	// }
 
-	const getDevices = async () => {
-		const data: any = await yandexApi.userInfo()
-		setApiData(data)
-	}
-
-	useEffect(() => {
-		getDevices()
-	}, [])
+	// useEffect(() => {
+	// 	getDevices()
+	// }, [])
 
 	const resetView = useCallback(() => {
 		if (!walls.length) {
@@ -131,43 +154,119 @@ export const DashboardPage = () => {
 	}
 
 	// Переключение состояния
-	const handleToggleDevice = (id: string) => {
+	// const handleToggleDevice = (id: string) => {
+	// 	setPlacedDevices(prev =>
+	// 		prev.map(d => {
+	// 			if (d.id !== id) return d
+
+	// 			const newCapabilities = d.capabilities.map(cap => {
+	// 				if (cap.type === 'devices.capabilities.on_off') {
+	// 					return {
+	// 						...cap,
+	// 						state: cap.state
+	// 							? { ...cap.state, value: !cap.state.value }
+	// 							: null,
+	// 					}
+	// 				}
+	// 				return cap
+	// 			})
+
+	// 			return { ...d, capabilities: newCapabilities }
+	// 		}),
+	// 	)
+
+	// 	// Обновляем меню, если оно открыто
+	// 	if (selectedDevice && selectedDevice.device.id === id) {
+	// 		const updatedDev = placedDevices.find(d => d.id === id)
+	// 		if (updatedDev) {
+	// 			setSelectedDevice({
+	// 				...selectedDevice,
+	// 				device: { ...updatedDev, capabilities: updatedDev.capabilities },
+	// 			})
+	// 		}
+	// 	}
+	// }
+
+	const handleUpdateState = (
+		id: string,
+		capType: string,
+		instance: string,
+		value: any,
+	) => {
 		setPlacedDevices(prev =>
 			prev.map(d => {
 				if (d.id !== id) return d
-
 				const newCapabilities = d.capabilities.map(cap => {
-					if (cap.type === 'devices.capabilities.on_off') {
+					if (cap.type === capType && cap.parameters.instance === instance) {
 						return {
 							...cap,
-							state: cap.state
-								? { ...cap.state, value: !cap.state.value }
-								: null,
+							state: cap.state ? { ...cap.state, value } : { instance, value },
 						}
 					}
 					return cap
 				})
-
 				return { ...d, capabilities: newCapabilities }
 			}),
 		)
 
-		// Обновляем меню, если оно открыто
 		if (selectedDevice && selectedDevice.device.id === id) {
-			const updatedDev = placedDevices.find(d => d.id === id)
-			if (updatedDev) {
+			const updated = placedDevices.find(d => d.id === id)
+			if (updated) {
+				const newCaps = updated.capabilities.map(cap => {
+					if (cap.type === capType && cap.parameters.instance === instance) {
+						return {
+							...cap,
+							state: cap.state ? { ...cap.state, value } : { instance, value },
+						}
+					}
+					return cap
+				})
 				setSelectedDevice({
 					...selectedDevice,
-					device: { ...updatedDev, capabilities: updatedDev.capabilities },
+					device: { ...updated, capabilities: newCaps },
 				})
 			}
 		}
+
+		updatingDevices.current.add(id)
+
+		yandexApi
+			.setCapability(id, capType, instance, value)
+			.catch(err => {
+				console.error('Ошибка при обновлении:', err)
+				yandexApi.userInfo().then((data: any) => {
+					setPlacedDevices(prev =>
+						prev.map(d => {
+							const fresh = data.devices.find((fd: Device) => fd.id === d.id)
+							return fresh ? { ...fresh, position: d.position } : d
+						}),
+					)
+				})
+			})
+			.finally(() => {
+				setTimeout(() => updatingDevices.current.delete(id), 2000)
+			})
 	}
 
 	return (
 		<div className={styles.container}>
 			<div className={styles.top}>
-				<h2>Режим управления</h2>
+				<div className={styles.left}>
+					<h2>Режим управления</h2>
+				</div>
+				<div className={styles.right}>
+					<div
+						onClick={() => {
+							navigator('/build')
+						}}
+						className={styles.editButton}
+					>
+						<p>Редактирование</p>
+						<div className={styles.editIcon}>
+							<EditIcon />
+						</div>
+					</div>
+				</div>
 			</div>
 			<div className={styles.bottom}>
 				<div className={styles.map} ref={mapRef}>
@@ -190,6 +289,7 @@ export const DashboardPage = () => {
 						setView={setView}
 						devices={placedDevices}
 						onDeviceClick={handleDeviceClick}
+						furniture={placedFurniture}
 					/>
 				</div>
 				{/* <div className={styles.panel}>
@@ -198,14 +298,30 @@ export const DashboardPage = () => {
 				</div> */}
 
 				{/* Всплывающее меню устройства */}
-				{selectedDevice && apiData && (
+				{selectedDevice && apiData && !settingsDeviceId && (
 					<DeviceMenu
 						device={placedDevices.find(d => d.id === selectedDevice.device.id)!}
 						rooms={apiData.rooms}
 						x={selectedDevice.x}
 						y={selectedDevice.y}
-						onClose={() => setSelectedDevice(null)}
-						onToggle={handleToggleDevice}
+						onClose={() => {
+							setSettingsDeviceId(selectedDevice.device.id)
+							setSelectedDevice(null)
+						}}
+						onUpdateState={handleUpdateState}
+						onOpenSettings={() => {
+							setSettingsDeviceId(selectedDevice.device.id)
+							setSelectedDevice(null)
+						}}
+					/>
+				)}
+
+				{settingsDeviceId && apiData && (
+					<DeviceSettingsPanel
+						device={placedDevices.find(d => d.id === settingsDeviceId)!}
+						rooms={apiData.rooms}
+						onClose={() => setSettingsDeviceId(null)}
+						onUpdateState={handleUpdateState}
 					/>
 				)}
 

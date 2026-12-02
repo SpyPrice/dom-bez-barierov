@@ -20,6 +20,7 @@ export interface Device {
 	groups: string[]
 	capabilities: Capability[]
 	properties: Property[]
+	state?: 'online' | 'offline' | String
 	device_info?: {
 		manufacturer?: string
 		model?: string
@@ -99,6 +100,10 @@ export const yandexApi = {
 
 	getMe: async (): Promise<UserRead> => {
 		return api.get('/getUser')
+	},
+
+	getDeviceById: async (deviceId: string): Promise<any> => {
+		return api.get(`/api/v1.0/devices/${deviceId}`)
 	},
 
 	userInfo: () => api.get<DevicesResponse>('/api/v1.0/user/info'),

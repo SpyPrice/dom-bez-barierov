@@ -1,5 +1,4 @@
 import type { PlacedDevice } from '@/Types/mapEditorTypes'
-import { isDeviceOn } from './deviceHelpers'
 
 // Импортируем иконки (замени пути на свои реальные, если папки называются иначе)
 // Устройства с on/off/offline
@@ -139,21 +138,16 @@ export function getDeviceIcon(device: PlacedDevice): React.FunctionComponent<
 	const folder = getDeviceFolder(device.type)
 	const icons = ICONS[folder] || ICONS.Default
 
-	// Проверяем, есть ли устройство в сети (по логике isDeviceOn)
-	const isOn = isDeviceOn(device)
-
-	// Если null -> значит нет данных или это датчик
-	if (isOn === null) {
-		const isSensor = SENSOR_TYPES.some(sensorType =>
-			device.type.startsWith(sensorType),
-		)
-
-		if (isSensor) {
-			return icons.on
-		}
+	if (device.state === 'offline') {
 		return icons.offline
 	}
 
-	// 3. Для остальных (розетки, лампы, чайники):
-	return isOn ? icons.on : icons.off || icons.offline
+	const onOffCap = device.capabilities?.find(
+		c => c.type === 'devices.capabilities.on_off',
+	)
+	if (onOffCap) {
+		const isOn = onOffCap.state?.value === true
+		return isOn ? icons.on : icons.off || icons.offline
+	}
+	return icons.on
 }
