@@ -18,7 +18,7 @@ interface Props {
 		id: string,
 		capType: string,
 		instance: string,
-		value: any,
+		value: unknown,
 	) => void
 	onOpenSettings?: () => void
 }
@@ -62,6 +62,14 @@ export const DeviceMenu = ({
 					<div>
 						<div className={styles.name}>{getDeviceName(device)}</div>
 						<div className={styles.room}>{getDeviceRoom(device, rooms)}</div>
+						<div className={styles.status}>
+							<span
+								className={`${styles.statusDot} ${
+									isOffline ? styles.statusOffline : styles.statusOnline
+								}`}
+							/>
+							{isOffline ? 'Не в сети' : 'В сети'}
+						</div>
 					</div>
 
 					{canControl && isOn !== null && (
@@ -84,6 +92,12 @@ export const DeviceMenu = ({
 							</div>
 						))}
 					</div>
+				)}
+
+				{onOpenSettings && (
+					<button className={styles.settingsBtn} onClick={onOpenSettings}>
+						Настройки устройства
+					</button>
 				)}
 			</div>
 		</>

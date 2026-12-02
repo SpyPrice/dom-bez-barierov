@@ -679,7 +679,7 @@ export const Canvas = ({
 			{/* rooms */}
 			<g>
 				{rooms.map(room => {
-					const pts = room.polygon.map((p: any) => `${p.x},${p.y}`).join(' ')
+					const pts = room.polygon.map(p => `${p.x},${p.y}`).join(' ')
 					return (
 						<g key={room.key}>
 							<polygon points={pts} className={styles.roomPolygon} />
@@ -756,6 +756,16 @@ export const Canvas = ({
 						)),
 					)}
 			</g>
+
+			{/* preview новой стены/двери во время рисования */}
+			{editMode === 'build' && drag && (
+				<PreviewLine
+					a={drag.start}
+					b={drag.current}
+					tool={tool}
+					thickness={thickness}
+				/>
+			)}
 
 			{/* devices */}
 			<g>
@@ -875,6 +885,37 @@ export const Canvas = ({
 	)
 }
 
+function PreviewLine({
+	a,
+	b,
+	tool,
+	thickness,
+}: {
+	a: Point
+	b: Point
+	tool: Tool
+	thickness: number
+}) {
+	if (tool === 'door') {
+		return (
+			<g opacity={0.6} pointerEvents='none'>
+				<Door wall={{ a, b, type: 'door' }} />
+			</g>
+		)
+	}
+	return (
+		<line
+			x1={a.x}
+			y1={a.y}
+			x2={b.x}
+			y2={b.y}
+			strokeWidth={thickness}
+			className={styles.previewLine}
+			pointerEvents='none'
+		/>
+	)
+}
+
 function Door({ wall }: { wall: Wall }) {
 	const len = dist(wall.a, wall.b)
 	const ang = Math.atan2(wall.b.y - wall.a.y, wall.b.x - wall.a.x)
@@ -915,36 +956,6 @@ function Door({ wall }: { wall: Wall }) {
 			/>
 			<circle cx={hinge.x} cy={hinge.y} r={2.5} className={styles.doorHinge} />
 		</g>
-	)
-}
-
-function PreviewLine({
-	a,
-	b,
-	tool,
-	thickness,
-}: {
-	a: Point
-	b: Point
-	tool: Tool
-	thickness: number
-}) {
-	if (tool === 'door') {
-		return (
-			<g opacity={0.6}>
-				<Door wall={{ a, b, type: 'door' }} />
-			</g>
-		)
-	}
-	return (
-		<line
-			x1={a.x}
-			y1={a.y}
-			x2={b.x}
-			y2={b.y}
-			strokeWidth={thickness}
-			className={styles.previewLine}
-		/>
 	)
 }
 

@@ -195,6 +195,21 @@
 .deviceName {
 	display: flex;
 	align-items: center;
-	gap: 3px;
+	gap: 8px;
 	font-size: 20px;
+}
+
+.stateDot {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.stateOnline {
+	background: #2a7;
+}
+
+.stateOffline {
+	background: #c33;
 }

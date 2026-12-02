@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export function useLocalStorage<T>(key: string, initialValue: T) {
 	const [storedValue, setStoredValue] = useState<T>(() => {
@@ -20,17 +20,21 @@ export function useLocalStorage<T>(key: string, initialValue: T) {
 		return () => window.removeEventListener('storage', onStorage)
 	}, [key])
 
-	const setValue = (value: T | ((val: T) => T)) => {
-		try {
-			setStoredValue(prev => {
-				const valueToStore = value instanceof Function ? value(prev) : value
-				window.localStorage.setItem(key, JSON.stringify(valueToStore))
-				return valueToStore
-			})
-		} catch (error) {
-			console.error(error)
-		}
-	}
+	const setValue = useCallback(
+		(value: T | ((val: T) => T)) => {
+			try {
+				setStoredValue(prev => {
+					const valueToStore = value instanceof Function ? value(prev) : value
+					if (Object.is(valueToStore, prev)) return prev
+					window.localStorage.setItem(key, JSON.stringify(valueToStore))
+					return valueToStore
+				})
+			} catch (error) {
+				console.error(error)
+			}
+		},
+		[key],
+	)
 
 	return [storedValue, setValue] as const
 }

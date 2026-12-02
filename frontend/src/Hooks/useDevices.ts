@@ -2,116 +2,162 @@ import { yandexApi } from '@/Api/yandexApi'
 import type { Device, DevicesResponse } from '@Types/mapEditorTypes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+/** Как часто опрашивать /user/info (список всех устройств) */
+export const INFO_POLL_INTERVAL = 3000
+/** Как часто опрашивать каждое устройство (/devices/:id) */
+export const DEVICES_POLL_INTERVAL = 60000
+
+const EMPTY_DEBUG_DEVICES: Record<string, boolean> = {}
+const EMPTY_DEVICES: Record<string, Device> = {}
+
+/**
+ * Загружает список умных устройств и их состояние.
+ *
+ * /user/info опрашивается каждые 3 секунды (INFO_POLL_INTERVAL),
+ * а запросы по каждому устройству — каждые 60 секунд (DEVICES_POLL_INTERVAL).
+ */
 export function useSmartDevices(
-	debugDevices: Record<string, boolean>,
-	DEBUG_DEVICES: Record<string, Device>,
-	pollInterval = 60000,
+	debugDevices: Record<string, boolean> = EMPTY_DEBUG_DEVICES,
+	DEBUG_DEVICES: Record<string, Device> = EMPTY_DEVICES,
+	infoInterval = INFO_POLL_INTERVAL,
+	devicesInterval = DEVICES_POLL_INTERVAL,
 ) {
 	const [rawApiData, setRawApiData] = useState<DevicesResponse | null>(null)
 	const [onlineStates, setOnlineStates] = useState<Record<string, string>>({})
 
 	const updatingDevices = useRef<Set<string>>(new Set())
+	const rawApiDataRef = useRef<DevicesResponse | null>(null)
 
-	const debugDevicesRef = useRef(debugDevices)
-	const DEBUG_DEVICESRef = useRef(DEBUG_DEVICES)
-	const rawApiDataRef = useRef(rawApiData)
+	const mountedRef = useRef(true)
+	const infoRequestInFlight = useRef(false)
+	const statesRequestInFlight = useRef(false)
 
 	useEffect(() => {
-		debugDevicesRef.current = debugDevices
-		DEBUG_DEVICESRef.current = DEBUG_DEVICES
-	}, [debugDevices, DEBUG_DEVICES])
-
-	const fetchOnlineStates = useCallback(async (deviceIds: string[]) => {
-		const statesPromises = deviceIds.map(async id => {
-			try {
-				const response = await yandexApi.getDeviceById(id)
-				const state = response.device?.state || response.state || 'offline'
-				return { id, state }
-			} catch (e) {
-				return { id, state: 'offline' }
-			}
-		})
-
-		const states = await Promise.all(statesPromises)
-
-		setOnlineStates(prev => {
-			let hasChanges = false
-			const newStates = { ...prev }
-
-			states.forEach(s => {
-				if (prev[s.id] !== s.state) {
-					hasChanges = true
-					newStates[s.id] = s.state
-				}
-			})
-
-			return hasChanges ? newStates : prev
-		})
+		mountedRef.current = true
+		return () => {
+			mountedRef.current = false
+		}
 	}, [])
 
+	/** Все устройства: /api/v1.0/user/info */
 	const fetchDevices = useCallback(async () => {
+		if (infoRequestInFlight.current) return
+
+		infoRequestInFlight.current = true
 		try {
-			const data: any = await yandexApi.userInfo()
-			if (debugDevicesRef.current.debugTemp) data.devices.push()
+			// axios-интерсептор возвращает уже готовые данные ответа
+			const data = (await yandexApi.userInfo()) as unknown as DevicesResponse
+			if (!mountedRef.current) return
+
+			// ВАЖНО: обновляем ref, иначе таймер состояний не увидит список
+			rawApiDataRef.current = data
 			setRawApiData(data)
 		} catch (error) {
 			console.error('Ошибка при получении устройств:', error)
+		} finally {
+			infoRequestInFlight.current = false
 		}
 	}, [])
 
+	/** Состояние каждого устройства: /api/v1.0/devices/:id */
+	const fetchOnlineStates = useCallback(async (deviceIds: string[]) => {
+		if (!deviceIds.length || statesRequestInFlight.current) return
+
+		statesRequestInFlight.current = true
+		try {
+			const states = await Promise.all(
+				deviceIds.map(async id => {
+					try {
+						const response = await yandexApi.getDeviceById(id)
+						const state: string =
+							response?.device?.state ?? response?.state ?? 'offline'
+						return { id, state }
+					} catch {
+						return { id, state: 'offline' }
+					}
+				}),
+			)
+
+			if (!mountedRef.current) return
+
+			setOnlineStates(prev => {
+				let hasChanges = false
+				const newStates = { ...prev }
+
+				for (const { id, state } of states) {
+					if (prev[id] !== state) {
+						hasChanges = true
+						newStates[id] = state
+					}
+				}
+
+				return hasChanges ? newStates : prev
+			})
+		} finally {
+			statesRequestInFlight.current = false
+		}
+	}, [])
+
+	const getDeviceIds = useCallback(
+		() => rawApiDataRef.current?.devices?.map(d => d.id) ?? [],
+		[],
+	)
+
 	useEffect(() => {
-		// При монтировании: грузим список И сразу статусы
-		fetchDevices().then(() => {
-			if (rawApiDataRef.current) {
-				const ids = rawApiDataRef.current.devices.map(d => d.id)
-				fetchOnlineStates(ids)
-			}
-		})
+		const loadInitial = async () => {
+			await fetchDevices()
+			await fetchOnlineStates(getDeviceIds())
+		}
+		void loadInitial()
 
-		// Таймер списка (раз в 60 секунд по дефолту)
-		const listTimer = setInterval(fetchDevices, pollInterval)
+		// Список устройств — каждые 3 секунды
+		const infoTimer = setInterval(() => {
+			void fetchDevices()
+		}, infoInterval)
 
-		// Таймер статусов (строго раз в 30 секунд)
-		const stateTimer = setInterval(() => {
-			if (rawApiDataRef.current) {
-				const ids = rawApiDataRef.current.devices.map(d => d.id)
-				fetchOnlineStates(ids)
-			}
-		}, 30000)
+		// Состояние всех устройств — каждые 60 секунд
+		const devicesTimer = setInterval(() => {
+			void fetchOnlineStates(getDeviceIds())
+		}, devicesInterval)
 
 		return () => {
-			clearInterval(listTimer)
-			clearInterval(stateTimer)
+			clearInterval(infoTimer)
+			clearInterval(devicesTimer)
 		}
-	}, [fetchDevices, fetchOnlineStates, pollInterval])
+	}, [
+		fetchDevices,
+		fetchOnlineStates,
+		getDeviceIds,
+		infoInterval,
+		devicesInterval,
+	])
 
 	const apiData = useMemo(() => {
-		if (!rawApiData) return null
+		if (!rawApiData?.devices) return null
 
-		const debugIds = Object.keys(DEBUG_DEVICESRef.current)
+		const debugIds = Object.keys(DEBUG_DEVICES)
 		const devices = rawApiData.devices
-			.filter(
-				(d: Device) =>
-					!debugIds.some(key => d.id === DEBUG_DEVICESRef.current[key].id),
-			)
-			.map((d: Device) => ({
+			.filter(d => !debugIds.some(key => d.id === DEBUG_DEVICES[key].id))
+			.map(d => ({
 				...d,
-				state: onlineStates[d.id] || 'online',
+				// Состояние из /user/info (обновляется каждые 3 с),
+				// иначе — из /devices/:id, иначе считаем устройство в сети
+				state: d.state || onlineStates[d.id] || 'online',
 			}))
 
 		for (const key of debugIds) {
-			if (debugDevicesRef.current[key]) {
-				devices.push({ ...DEBUG_DEVICESRef.current[key], state: 'online' })
+			if (debugDevices[key]) {
+				devices.push({ ...DEBUG_DEVICES[key], state: 'online' })
 			}
 		}
 
 		return { ...rawApiData, devices }
-	}, [rawApiData, onlineStates])
+	}, [rawApiData, onlineStates, debugDevices, DEBUG_DEVICES])
 
 	const toggleDevice = async (
 		deviceId: string,
 		instance: string,
-		value: any,
+		value: unknown,
 	) => {
 		updatingDevices.current.add(deviceId)
 		try {

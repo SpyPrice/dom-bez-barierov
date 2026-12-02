@@ -1,4 +1,3 @@
-import { yandexApi } from '@/Api/yandexApi'
 import type { ApiRoom, PlacedDevice } from '@Types/mapEditorTypes'
 import {
 	getCapabilityInstanceLabel,
@@ -16,7 +15,7 @@ interface Props {
 		id: string,
 		capType: string,
 		instance: string,
-		value: any,
+		value: unknown,
 	) => void
 }
 
@@ -27,29 +26,45 @@ export const DeviceSettingsPanel = ({
 	onUpdateState,
 }: Props) => {
 	// Обработчик изменения параметров
-	const handleUpdate = (type: string, instance: string, value: any) => {
+	// Команда в API уходит из onUpdateState родительской страницы
+	const handleUpdate = (type: string, instance: string, value: unknown) => {
 		onUpdateState(device.id, type, instance, value)
-		yandexApi.setCapability(device.id, type, instance, value)
 	}
 
 	// Фильтруем capabilities: убираем те, что не имеют состояния
-	const activeCaps = device.capabilities?.filter(c => c.state !== null) || []
+	const activeCaps =
+		device.capabilities?.filter(c => c.state !== null && c.state !== undefined) ||
+		[]
+	const isOffline = device.state === 'offline'
 
 	return (
-		<>
-			<div className={styles.overlay} onClick={onClose} />
-			<div className={styles.panel}>
-				<div className={styles.header}>
-					<div>
-						<h2 className={styles.title}>{getDeviceName(device)}</h2>
-						<div className={styles.room}>{getDeviceRoom(device, rooms)}</div>
+		<aside
+			className={styles.panel}
+			aria-label={`Настройки устройства ${getDeviceName(device)}`}
+		>
+			<div className={styles.header}>
+				<div>
+					<h2 className={styles.title}>{getDeviceName(device)}</h2>
+					<div className={styles.room}>{getDeviceRoom(device, rooms)}</div>
+					<div className={styles.status}>
+						<span
+							className={`${styles.statusDot} ${
+								isOffline ? styles.statusOffline : styles.statusOnline
+							}`}
+						/>
+						{isOffline ? 'Не в сети' : 'В сети'}
 					</div>
-					<button className={styles.closeBtn} onClick={onClose}>
-						✕
-					</button>
 				</div>
+				<button
+					className={styles.closeBtn}
+					onClick={onClose}
+					aria-label='Закрыть настройки'
+				>
+					✕
+				</button>
+			</div>
 
-				<div className={styles.content}>
+			<div className={styles.content}>
 					{/* Перебираем все capabilities */}
 					{activeCaps.map((cap, index) => {
 						const instance = cap.parameters.instance
@@ -67,6 +82,7 @@ export const DeviceSettingsPanel = ({
 											onClick={() =>
 												handleUpdate(cap.type, instance, !cap.state?.value)
 											}
+											disabled={isOffline}
 										>
 											{cap.state?.value ? 'ВКЛ' : 'ВЫКЛ'}
 										</button>
@@ -96,11 +112,12 @@ export const DeviceSettingsPanel = ({
 										min={min}
 										max={max}
 										step={precision}
-										value={cap.state?.value || min}
+										value={cap.state?.value ?? min}
 										onChange={e =>
 											handleUpdate(cap.type, instance, Number(e.target.value))
 										}
 										className={styles.slider}
+										disabled={isOffline}
 									/>
 								</div>
 							)
@@ -114,11 +131,12 @@ export const DeviceSettingsPanel = ({
 										<span>{label}</span>
 									</div>
 									<select
-										value={cap.state?.value}
+										value={cap.state?.value ?? ''}
 										onChange={e =>
 											handleUpdate(cap.type, instance, e.target.value)
 										}
 										className={styles.select}
+										disabled={isOffline}
 									>
 										{cap.parameters.modes?.map(m => (
 											<option key={m.value} value={m.value}>
@@ -141,6 +159,7 @@ export const DeviceSettingsPanel = ({
 											onClick={() =>
 												handleUpdate(cap.type, instance, !cap.state?.value)
 											}
+											disabled={isOffline}
 										>
 											{cap.state?.value ? 'ВКЛ' : 'ВЫКЛ'}
 										</button>
@@ -172,6 +191,8 @@ export const DeviceSettingsPanel = ({
 												className={styles.colorBtn}
 												style={{ backgroundColor: color }}
 												onClick={() => handleUpdate(cap.type, instance, i)}
+												disabled={isOffline}
+												aria-label={`Цвет ${color}`}
 											/>
 										))}
 									</div>
@@ -181,6 +202,10 @@ export const DeviceSettingsPanel = ({
 
 						return null
 					})}
+
+					{activeCaps.length === 0 && (device.properties?.length ?? 0) === 0 && (
+						<div className={styles.section}>Нет доступных настроек</div>
+					)}
 
 					{/* Телеметрия и События */}
 					{device.properties && device.properties.length > 0 && (
@@ -211,9 +236,8 @@ export const DeviceSettingsPanel = ({
 							})}
 						</div>
 					)}
-				</div>
 			</div>
-		</>
+		</aside>
 	)
 }
 

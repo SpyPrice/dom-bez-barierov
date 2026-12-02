@@ -10,12 +10,12 @@ import { DeviceSettingsPanel } from '@/Components/Widgets/DeviceSettingsPanel'
 import { useSmartDevices } from '@/Hooks/useDevices'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
-	Device,
 	PlacedDevice,
 	PlacedFurniture,
 	Room,
 	ViewBox,
 } from '@/Types/mapEditorTypes'
+import { setCapabilityValue } from '@/Utils/deviceHelpers'
 import { MAP_SIZE } from '@/Utils/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -50,7 +50,8 @@ export const DashboardPage = () => {
 		[],
 	)
 
-	const { apiData, updatingDevices } = useSmartDevices({}, {}, 3000)
+	// /user/info — каждые 3 секунды, состояния устройств — каждые 60 секунд
+	const { apiData, updatingDevices } = useSmartDevices()
 
 	// Синхронизируем актуальные данные API с устройствами на карте
 	useEffect(() => {
@@ -137,19 +138,12 @@ export const DashboardPage = () => {
 
 	// Логика устройств
 
-	// Добавление устройства на карту (в центр экрана)
-	const handleAddDevice = (device: Device) => {
-		setPlacedDevices(prev => [
-			...prev,
-			{
-				...device,
-				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
-			},
-		])
-	}
-
-	// Клик по устройству (открытие меню)
+	// Клик по устройству (меню или смена устройства в открытой панели настроек)
 	const handleDeviceClick = (device: PlacedDevice, x: number, y: number) => {
+		if (settingsDeviceId) {
+			setSettingsDeviceId(device.id)
+			return
+		}
 		setSelectedDevice({ device, x, y })
 	}
 
@@ -187,66 +181,46 @@ export const DashboardPage = () => {
 	// 	}
 	// }
 
+	// Оптимистично обновляем состояние и отправляем команду в API
 	const handleUpdateState = (
 		id: string,
 		capType: string,
 		instance: string,
-		value: any,
+		value: unknown,
 	) => {
 		setPlacedDevices(prev =>
-			prev.map(d => {
-				if (d.id !== id) return d
-				const newCapabilities = d.capabilities.map(cap => {
-					if (cap.type === capType && cap.parameters.instance === instance) {
-						return {
-							...cap,
-							state: cap.state ? { ...cap.state, value } : { instance, value },
-						}
-					}
-					return cap
-				})
-				return { ...d, capabilities: newCapabilities }
-			}),
+			prev.map(d =>
+				d.id === id ? setCapabilityValue(d, capType, instance, value) : d,
+			),
 		)
-
-		if (selectedDevice && selectedDevice.device.id === id) {
-			const updated = placedDevices.find(d => d.id === id)
-			if (updated) {
-				const newCaps = updated.capabilities.map(cap => {
-					if (cap.type === capType && cap.parameters.instance === instance) {
-						return {
-							...cap,
-							state: cap.state ? { ...cap.state, value } : { instance, value },
-						}
+		setSelectedDevice(prev =>
+			prev && prev.device.id === id
+				? {
+						...prev,
+						device: setCapabilityValue(prev.device, capType, instance, value),
 					}
-					return cap
-				})
-				setSelectedDevice({
-					...selectedDevice,
-					device: { ...updated, capabilities: newCaps },
-				})
-			}
-		}
+				: prev,
+		)
 
 		updatingDevices.current.add(id)
 
 		yandexApi
 			.setCapability(id, capType, instance, value)
 			.catch(err => {
+				// Следующий опрос /user/info (раз в 3 с) вернёт актуальное состояние
 				console.error('Ошибка при обновлении:', err)
-				yandexApi.userInfo().then((data: any) => {
-					setPlacedDevices(prev =>
-						prev.map(d => {
-							const fresh = data.devices.find((fd: Device) => fd.id === d.id)
-							return fresh ? { ...fresh, position: d.position } : d
-						}),
-					)
-				})
 			})
 			.finally(() => {
 				setTimeout(() => updatingDevices.current.delete(id), 2000)
 			})
 	}
+
+	const menuDevice = selectedDevice
+		? placedDevices.find(d => d.id === selectedDevice.device.id)
+		: undefined
+	const settingsDevice = settingsDeviceId
+		? placedDevices.find(d => d.id === settingsDeviceId)
+		: undefined
 
 	return (
 		<div className={styles.container}>
@@ -298,16 +272,13 @@ export const DashboardPage = () => {
 				</div> */}
 
 				{/* Всплывающее меню устройства */}
-				{selectedDevice && apiData && !settingsDeviceId && (
+				{selectedDevice && menuDevice && apiData && !settingsDeviceId && (
 					<DeviceMenu
-						device={placedDevices.find(d => d.id === selectedDevice.device.id)!}
+						device={menuDevice}
 						rooms={apiData.rooms}
 						x={selectedDevice.x}
 						y={selectedDevice.y}
-						onClose={() => {
-							setSettingsDeviceId(selectedDevice.device.id)
-							setSelectedDevice(null)
-						}}
+						onClose={() => setSelectedDevice(null)}
 						onUpdateState={handleUpdateState}
 						onOpenSettings={() => {
 							setSettingsDeviceId(selectedDevice.device.id)
@@ -316,9 +287,9 @@ export const DashboardPage = () => {
 					/>
 				)}
 
-				{settingsDeviceId && apiData && (
+				{settingsDevice && apiData && (
 					<DeviceSettingsPanel
-						device={placedDevices.find(d => d.id === settingsDeviceId)!}
+						device={settingsDevice}
 						rooms={apiData.rooms}
 						onClose={() => setSettingsDeviceId(null)}
 						onUpdateState={handleUpdateState}

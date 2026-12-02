@@ -1,4 +1,4 @@
-import { yandexApi, type DevicesResponse } from '@/Api/yandexApi'
+import { yandexApi } from '@/Api/yandexApi'
 import DropsIcon from '@/Assets/Drops.svg?react'
 import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
@@ -6,6 +6,7 @@ import Canvas from '@/Components/Widgets/Canvas'
 import { useHistory } from '@/Hooks/useHistory'
 
 import DeviceMenu from '@/Components/Widgets/DeviceMenu'
+import { useSmartDevices } from '@/Hooks/useDevices'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
 	Device,
@@ -15,6 +16,7 @@ import type {
 	Room,
 	ViewBox,
 } from '@/Types/mapEditorTypes'
+import { setCapabilityValue } from '@/Utils/deviceHelpers'
 import { MAP_SIZE } from '@/Utils/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -33,7 +35,8 @@ export const FurnishPage = () => {
 
 	const mapRef = useRef<HTMLDivElement>(null)
 
-	const [apiData, setApiData] = useState<DevicesResponse | null>(null)
+	// /user/info — каждые 3 секунды, состояния устройств — каждые 60 секунд
+	const { apiData, updatingDevices } = useSmartDevices()
 	const [placedDevices, setPlacedDevices] = useLocalStorage<PlacedDevice[]>(
 		'placedDevices',
 		[],
@@ -55,16 +58,22 @@ export const FurnishPage = () => {
 		resetView()
 	}, [])
 
-	const handleClear = () => {}
-
-	const getDevices = async () => {
-		const data: any = await yandexApi.userInfo()
-		setApiData(data)
-	}
-
+	// Поддерживаем устройства на карте в актуальном состоянии
 	useEffect(() => {
-		getDevices()
-	}, [])
+		if (!apiData) return
+		setPlacedDevices(prev =>
+			prev.map(placedDev => {
+				if (updatingDevices.current.has(placedDev.id)) {
+					return placedDev
+				}
+
+				const freshDev = apiData.devices.find(d => d.id === placedDev.id)
+				return freshDev
+					? { ...freshDev, position: placedDev.position }
+					: placedDev
+			}),
+		)
+	}, [apiData, setPlacedDevices, updatingDevices])
 
 	const resetView = useCallback(() => {
 		if (!walls.length) {
@@ -182,40 +191,48 @@ export const FurnishPage = () => {
 	// 		}
 	// 	}
 	// }
+	// Оптимистично обновляем состояние и отправляем команду в API
 	const handleUpdateState = (
 		id: string,
 		capType: string,
 		instance: string,
-		value: any,
+		value: unknown,
 	) => {
 		setPlacedDevices(prev =>
-			prev.map(d => {
-				if (d.id !== id) return d
-				const newCapabilities = d.capabilities.map(cap => {
-					if (cap.type === capType && cap.parameters.instance === instance) {
-						return {
-							...cap,
-							state: cap.state ? { ...cap.state, value } : { instance, value },
-						}
+			prev.map(d =>
+				d.id === id ? setCapabilityValue(d, capType, instance, value) : d,
+			),
+		)
+		setSelectedDevice(prev =>
+			prev && prev.device.id === id
+				? {
+						...prev,
+						device: setCapabilityValue(prev.device, capType, instance, value),
 					}
-					return cap
-				})
-				return { ...d, capabilities: newCapabilities }
-			}),
+				: prev,
 		)
 
-		// Обновляем меню/панель, если оно открыто
-		if (selectedDevice && selectedDevice.device.id === id) {
-			// ... (код обновления selectedDevice) ...
-		}
+		updatingDevices.current.add(id)
 
-		yandexApi.setCapability(id, capType, instance, value)
+		yandexApi
+			.setCapability(id, capType, instance, value)
+			.catch(err => {
+				// Следующий опрос /user/info (раз в 3 с) вернёт актуальное состояние
+				console.error('Ошибка при обновлении:', err)
+			})
+			.finally(() => {
+				setTimeout(() => updatingDevices.current.delete(id), 2000)
+			})
 	}
 
 	// Устройства, которые еще не добавлены на карту
 	const availableDevices =
 		apiData?.devices.filter(d => !placedDevices.some(pd => pd.id === d.id)) ||
 		[]
+
+	const menuDevice = selectedDevice
+		? placedDevices.find(d => d.id === selectedDevice.device.id)
+		: undefined
 
 	return (
 		<div className={styles.container}>
@@ -280,18 +297,27 @@ export const FurnishPage = () => {
 										Все устройства добавлены
 									</span>
 								)}
-								{availableDevices.map(dev => (
-									<button
-										key={dev.id}
-										onClick={() => handleAddDevice && handleAddDevice(dev)}
-										className={styles.deviceBtn}
-									>
-										<div className={styles.deviceName}>
-											{dev.type.includes('cherry') && <DropsIcon />}
-											{dev.name}
-										</div>
-									</button>
-								))}
+								{availableDevices.map(dev => {
+									const isOffline = dev.state === 'offline'
+									return (
+										<button
+											key={dev.id}
+											onClick={() => handleAddDevice(dev)}
+											className={styles.deviceBtn}
+										>
+											<div className={styles.deviceName}>
+												<span
+													className={`${styles.stateDot} ${
+														isOffline ? styles.stateOffline : styles.stateOnline
+													}`}
+													title={isOffline ? 'Не в сети' : 'В сети'}
+												/>
+												{dev.type.includes('cherry') && <DropsIcon />}
+												{dev.name}
+											</div>
+										</button>
+									)
+								})}
 							</>
 						)}
 					</div>
@@ -301,9 +327,9 @@ export const FurnishPage = () => {
 				</div>
 
 				{/* Всплывающее меню устройства */}
-				{selectedDevice && apiData && (
+				{selectedDevice && menuDevice && apiData && (
 					<DeviceMenu
-						device={placedDevices.find(d => d.id === selectedDevice.device.id)!}
+						device={menuDevice}
 						rooms={apiData.rooms}
 						x={selectedDevice.x}
 						y={selectedDevice.y}

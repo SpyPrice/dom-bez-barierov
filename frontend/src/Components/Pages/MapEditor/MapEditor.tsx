@@ -307,7 +307,7 @@ export const MapEditor = () => {
 					x={selectedDevice.x}
 					y={selectedDevice.y}
 					onClose={() => setSelectedDevice(null)}
-					onToggle={handleToggleDevice}
+					onUpdateState={handleToggleDevice}
 				/>
 			)}
 

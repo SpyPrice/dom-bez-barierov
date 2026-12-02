@@ -57,6 +57,29 @@ export function isDeviceOn(device: Device): boolean | null {
 	return null
 }
 
+/**
+ * Возвращает копию устройства с новым значением capability.
+ * Используется для оптимистичного обновления состояния на карте.
+ */
+export function setCapabilityValue<T extends Device>(
+	device: T,
+	capType: string,
+	instance: string,
+	value: unknown,
+): T {
+	return {
+		...device,
+		capabilities: (device.capabilities ?? []).map(cap =>
+			cap.type === capType && cap.parameters.instance === instance
+				? {
+						...cap,
+						state: cap.state ? { ...cap.state, value } : { instance, value },
+					}
+				: cap,
+		),
+	}
+}
+
 // 2. УПРАВЛЕНИЕ
 
 /**
