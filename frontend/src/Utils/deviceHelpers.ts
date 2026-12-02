@@ -217,6 +217,11 @@ export function getCapabilityInstanceLabel(instance: string): string {
 		controls_locked: 'Блокировка кнопок',
 		ionization: 'Ионизация',
 		oscillation: 'Вращение',
+
+		amperage: 'Сила тока',
+		power: 'Мощность',
+		voltage: 'Напряжение',
+		battery_level: 'Заряд батареи',
 	}
 	return labels[instance] || instance
 }
@@ -246,6 +251,12 @@ export function getModeValueLabel(value: string): string {
 
 		black_tea: 'Чёрный чай',
 		green_tea: 'Зелёный чай',
+		flower_tea: 'Цветочный чай',
+		herbal_tea: 'Травянной чай',
+		oolong_tea: 'Улун',
+		puerh_tea: 'Пуэр',
+		red_tea: 'Красный чай',
+		white_tea: 'Белый чай',
 	}
 	return labels[value] || value
 }

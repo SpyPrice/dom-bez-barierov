@@ -217,10 +217,22 @@ export const BuildPage = () => {
 				</div>
 				<div className={styles.panel}>
 					<div className={styles.controls}>
+						<div className={styles.tools}>
+							<button
+								className={tool == 'wall' ? styles.active : ''}
+								onClick={() => setTool('wall')}
+							>
+								Стена
+							</button>
+							<button
+								className={tool == 'eraser' ? styles.active : ''}
+								onClick={() => setTool('eraser')}
+							>
+								Ластик
+							</button>
+						</div>
 						<button onClick={handleClear}>Стереть всё</button>
 						<button onClick={resetView}>Вписать карту в экран</button>
-						<button onClick={() => setTool('wall')}>Стена</button>
-						<button onClick={() => setTool('eraser')}>Ластик</button>
 					</div>
 					<div className={styles.rooms}>
 						{rooms.map(room => (

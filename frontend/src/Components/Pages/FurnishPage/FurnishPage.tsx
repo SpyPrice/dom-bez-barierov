@@ -234,6 +234,13 @@ export const FurnishPage = () => {
 		? placedDevices.find(d => d.id === selectedDevice.device.id)
 		: undefined
 
+	const handleDeviceDelete = (id: string) => {
+		setPlacedDevices(prev => prev.filter(d => d.id !== id))
+		if (selectedDevice && selectedDevice.device.id === id) {
+			setSelectedDevice(null)
+		}
+	}
+
 	return (
 		<div className={styles.container}>
 			<div className={styles.top}>
@@ -298,6 +305,7 @@ export const FurnishPage = () => {
 									</span>
 								)}
 								{availableDevices.map(dev => {
+									if (dev.type.includes('cherry')) return
 									const isOffline = dev.state === 'offline'
 									return (
 										<button
@@ -335,6 +343,7 @@ export const FurnishPage = () => {
 						y={selectedDevice.y}
 						onClose={() => setSelectedDevice(null)}
 						onUpdateState={handleUpdateState}
+						onDelete={() => handleDeviceDelete(menuDevice.id)}
 					/>
 				)}
 

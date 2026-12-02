@@ -1,11 +1,11 @@
 import type { ApiRoom, PlacedDevice } from '@Types/mapEditorTypes'
 import {
 	getDeviceName,
-	getDeviceRoom,
 	getDeviceTelemetry,
 	hasControls,
 	isDeviceOn,
 } from '@Utils/deviceHelpers'
+import { useRef } from 'react'
 import styles from './DeviceMenu.module.scss'
 
 interface Props {
@@ -21,6 +21,7 @@ interface Props {
 		value: unknown,
 	) => void
 	onOpenSettings?: () => void
+	onDelete?: () => void
 }
 
 export const DeviceMenu = ({
@@ -31,6 +32,7 @@ export const DeviceMenu = ({
 	onClose,
 	onUpdateState,
 	onOpenSettings,
+	onDelete,
 }: Props) => {
 	const isOn = isDeviceOn(device)
 	const telemetry = getDeviceTelemetry(device)
@@ -52,24 +54,31 @@ export const DeviceMenu = ({
 		onUpdateState(device.id, onOffCap.type, instance, newValue)
 	}
 
+	const openedAt = useRef(Date.now())
+
+	const handleOverlayClick = () => {
+		if (Date.now() - openedAt.current < 300) return
+		onClose()
+	}
+
 	return (
 		<>
 			{/* Невидимый оверлей для закрытия меню по клику вне его */}
-			<div className={styles.overlay} onClick={onClose} />
+			<div className={styles.overlay} onClick={handleOverlayClick} />
 
 			<div className={styles.menu} style={{ left: x, top: y }}>
 				<div className={styles.header}>
 					<div>
 						<div className={styles.name}>{getDeviceName(device)}</div>
-						<div className={styles.room}>{getDeviceRoom(device, rooms)}</div>
-						<div className={styles.status}>
+						{/* <div className={styles.room}>{getDeviceRoom(device, rooms)}</div> */}
+						{/* <div className={styles.status}>
 							<span
 								className={`${styles.statusDot} ${
 									isOffline ? styles.statusOffline : styles.statusOnline
 								}`}
 							/>
 							{isOffline ? 'Не в сети' : 'В сети'}
-						</div>
+						</div> */}
 					</div>
 
 					{canControl && isOn !== null && (
@@ -97,6 +106,16 @@ export const DeviceMenu = ({
 				{onOpenSettings && (
 					<button className={styles.settingsBtn} onClick={onOpenSettings}>
 						Настройки устройства
+					</button>
+				)}
+
+				{onDelete && (
+					<button
+						className={styles.settingsBtn}
+						onClick={onDelete}
+						style={{ background: '#f44336', marginTop: '8px' }}
+					>
+						Удалить с карты
 					</button>
 				)}
 			</div>

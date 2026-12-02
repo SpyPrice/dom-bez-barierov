@@ -527,7 +527,7 @@ export const Canvas = ({
 				threshold
 
 			if (!moved) {
-				// Клик по устройству (для мебели пока ничего не делаем)
+				// Клик по устройству
 				if (!dragDevice.id.startsWith('furniture:')) {
 					const dev = devices.find(d => d.id === dragDevice.id)
 					if (dev) {
@@ -809,7 +809,7 @@ export const Canvas = ({
 				{editMode !== 'build' &&
 					furniture.map(item => {
 						const Icon = getFurnitureIcon(item.type)
-						const size = 80
+						const size = 40
 
 						const cursorStyle = editMode === 'furnish' ? 'grab' : 'default'
 

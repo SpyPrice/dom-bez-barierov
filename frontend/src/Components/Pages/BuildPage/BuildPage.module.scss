@@ -57,6 +57,15 @@
 	display: flex;
 	gap: 10px;
 	min-height: 0;
+
+	.tools {
+		display: flex;
+		gap: 5px;
+
+		.active {
+			background: #758562;
+		}
+	}
 }
 
 .map {
