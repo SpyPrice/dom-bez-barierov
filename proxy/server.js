@@ -1,7 +1,10 @@
 require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
-const { createProxyMiddleware } = require('http-proxy-middleware')
+const {
+	createProxyMiddleware,
+	fixRequestBody,
+} = require('http-proxy-middleware')
 const axios = require('axios')
 
 const app = express()
@@ -12,13 +15,9 @@ app.use(
 		origin: process.env.ALLOWED_ORIGIN || 'http://localhost:3000',
 		credentials: true,
 		allowedHeaders: ['Content-Type', 'Authorization'],
-		methods: ['GET', 'POST', 'OPTIONS'],
+		methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 	}),
 )
-
-app.use(express.json())
-
-app.get('/health', (req, res) => res.json({ status: 'ok' }))
 
 app.use(
 	'/api',
@@ -28,12 +27,26 @@ app.use(
 		pathRewrite: {
 			'^/api': '',
 		},
-		onError: (err, req, res) => {
-			console.error('error:', err.message)
-			res.status(502).json({ error: 'API недоступен' })
+		on: {
+			proxyReq: fixRequestBody,
+			error: (err, req, res) => {
+				console.error('proxy error:', err.message)
+				if (!res.headersSent) {
+					res.writeHead(502, {
+						'Content-Type': 'application/json; charset=utf-8',
+					})
+					res.end(JSON.stringify({ error: 'API недоступен' }))
+				} else {
+					res.end()
+				}
+			},
 		},
 	}),
 )
+
+const jsonBody = express.json({ limit: '1mb' })
+
+app.get('/health', (req, res) => res.json({ status: 'ok' }))
 
 app.get('/getUser', async (req, res) => {
 	const authHeader = req.headers.authorization
@@ -66,8 +79,12 @@ app.get('/getUser', async (req, res) => {
 	}
 })
 
-app.post('/auth/yandex', async (req, res) => {
-	const { code } = req.body
+app.post('/auth/yandex', jsonBody, async (req, res) => {
+	const { code } = req.body ?? {}
+
+	if (!code) {
+		return res.status(400).json({ detail: 'Не передан code' })
+	}
 
 	try {
 		const response = await axios.post(
@@ -90,6 +107,6 @@ app.post('/auth/yandex', async (req, res) => {
 	}
 })
 
-app.listen(PORT, () => {
-	console.log(`Сервер работает на localhost:${PORT}`)
+app.listen(PORT, '0.0.0.0', () => {
+	console.log(`Сервер работает на 0.0.0.0:${PORT}`)
 })
