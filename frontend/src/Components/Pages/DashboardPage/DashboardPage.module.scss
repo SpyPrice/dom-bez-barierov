@@ -53,12 +53,13 @@
 	background: #c3cabb;
 	border: 5px solid #475c2d;
 	border-radius: 50px;
+	padding: 22px;
 }
 
-.historyControls {
+.zoomControls {
 	position: absolute;
 	top: 50%;
-	right: 24px;
+	right: 0;
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
@@ -83,7 +84,7 @@
 	}
 }
 
-.zoomControls {
+.historyControls {
 	position: absolute;
 	top: 50%;
 	left: 0;

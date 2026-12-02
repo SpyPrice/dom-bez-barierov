@@ -108,7 +108,7 @@ export const yandexApi = {
 		capabilityType: any,
 		instance: any,
 		value: any,
-	) => {
+	) =>
 		api.post<DevicesResponse>('/api/v1.0/devices/actions', {
 			devices: [
 				{
@@ -124,6 +124,5 @@ export const yandexApi = {
 					],
 				},
 			],
-		})
-	},
+		}),
 }

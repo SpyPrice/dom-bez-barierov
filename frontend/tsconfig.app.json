@@ -25,6 +25,7 @@
 		"paths": {
 			"@/*": ["./src/*"],
 			"@Api/*": ["./src/Api/*"],
+			"@Assets/*": ["./src/Assets/*"],
 			"@Components/*": ["./src/Components/*"],
 			"@Constants/*": ["./src/Constants/*"],
 			"@Contexts/*": ["./src/Contexts/*"],

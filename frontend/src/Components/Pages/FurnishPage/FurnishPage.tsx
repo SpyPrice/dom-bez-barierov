@@ -10,6 +10,7 @@ import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
 	Device,
 	PlacedDevice,
+	PlacedFurniture,
 	Point,
 	Room,
 	ViewBox,
@@ -37,6 +38,11 @@ export const FurnishPage = () => {
 		'placedDevices',
 		[],
 	)
+	const [placedFurniture, setPlacedFurniture] = useLocalStorage<
+		PlacedFurniture[]
+	>('placedFurniture', [
+		{ id: 'furnish:123', type: 'sofa', position: { x: 1000, y: 1000 } },
+	])
 	const [selectedDevice, setSelectedDevice] = useState<{
 		device: PlacedDevice
 		x: number
@@ -132,6 +138,12 @@ export const FurnishPage = () => {
 		)
 	}
 
+	const handleFurnitureMove = useCallback((id: string, pos: Point) => {
+		setPlacedFurniture(prev =>
+			prev.map(f => (f.id === id ? { ...f, position: pos } : f)),
+		)
+	}, [])
+
 	// Клик по устройству (открытие меню)
 	const handleDeviceClick = (device: PlacedDevice, x: number, y: number) => {
 		setSelectedDevice({ device, x, y })
@@ -183,7 +195,7 @@ export const FurnishPage = () => {
 			</div>
 			<div className={styles.bottom}>
 				<div className={styles.map} ref={mapRef}>
-					<div className={styles.historyControls}>
+					<div className={styles.zoomControls}>
 						<button onClick={() => handleZoom(0.9)}>
 							<ZoomPlusIcon />
 						</button>
@@ -203,6 +215,8 @@ export const FurnishPage = () => {
 						devices={placedDevices}
 						onDeviceMove={handleDeviceMove}
 						onDeviceClick={handleDeviceClick}
+						furniture={placedFurniture}
+						onFurnitureMove={handleFurnitureMove}
 					/>
 				</div>
 				<div className={styles.panel}>

@@ -66,6 +66,7 @@ export default defineConfig({
 		alias: {
 			'@': path.resolve(__dirname, './src'),
 			'@Api': path.resolve(__dirname, './src/Api'),
+			'@Assets': path.resolve(__dirname, './src/Assets'),
 			'@Components': path.resolve(__dirname, './src/Components'),
 			'@Constants': path.resolve(__dirname, './src/Constants'),
 			'@Contexts': path.resolve(__dirname, './src/Contexts'),

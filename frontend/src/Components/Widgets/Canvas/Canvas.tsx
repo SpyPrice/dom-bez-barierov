@@ -1,7 +1,10 @@
+import { getDeviceIcon } from '@/Utils/deviceIcons'
+import { getFurnitureIcon } from '@/Utils/furnitureIcons'
 import { formatArea, MAP_SIZE } from '@/Utils/units'
 import type {
 	EditorMode,
 	PlacedDevice,
+	PlacedFurniture,
 	Point,
 	Room,
 	Tool,
@@ -38,6 +41,8 @@ interface Props {
 	devices?: PlacedDevice[]
 	onDeviceMove?: (id: string, pos: Point) => void
 	onMoveRoomName?: (key: string, offset: Point) => void
+	furniture?: PlacedFurniture[]
+	onFurnitureMove?: (id: string, pos: Point) => void
 	onDeviceClick?: (
 		device: PlacedDevice,
 		screenX: number,
@@ -66,6 +71,8 @@ export const Canvas = ({
 	onDeviceMove = () => {},
 	onDeviceClick = () => {},
 	onMoveRoomName = () => {},
+	furniture = [],
+	onFurnitureMove = () => {},
 }: Props) => {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const erasing = useRef(false)
@@ -124,6 +131,12 @@ export const Canvas = ({
 		const updateZoom = () => {
 			if (svgRef.current && svgRef.current.clientWidth > 0) {
 				setZoom(view.w / svgRef.current.clientWidth)
+				// setZoom(
+				// 	Math.max(
+				// 		MIN_ZOOM,
+				// 		Math.min(MAX_ZOOM, view.w / svgRef.current.clientWidth),
+				// 	),
+				// )
 			}
 		}
 
@@ -162,7 +175,6 @@ export const Canvas = ({
 
 	// Ограничиваем ViewBox пределами карты
 	const clampView = (v: ViewBox): ViewBox => {
-		// Нельзя приблизиться сильнее, чем 200 единиц
 		const w = Math.max(200, Math.min(MAP_SIZE, v.w))
 		const h = Math.max(200, Math.min(MAP_SIZE, v.h))
 
@@ -308,6 +320,31 @@ export const Canvas = ({
 			}
 		}
 
+		// 2.5 Проверяем клик по мебели
+		const furnitureNode = (e.target as Element).closest('[data-furniture-id]')
+		if (
+			furnitureNode &&
+			editMode === 'furnish' &&
+			(e.button === 0 || e.pointerType === 'touch')
+		) {
+			const id = furnitureNode.getAttribute('data-furniture-id')!
+			const item = furniture.find(f => f.id === id)
+			if (item) {
+				const worldP = toWorld(e)
+				setDragDevice({
+					id: `furniture:${id}`,
+					offset: {
+						x: worldP.x - item.position.x,
+						y: worldP.y - item.position.y,
+					},
+					sx: e.clientX,
+					sy: e.clientY,
+				})
+				svgRef.current!.setPointerCapture(e.pointerId)
+				return
+			}
+		}
+
 		// 3. Панорамирование
 		if (e.button === 1) {
 			e.preventDefault()
@@ -355,7 +392,10 @@ export const Canvas = ({
 
 			if (pinch.current.dist > 0 && d > 0) {
 				const factor = pinch.current.dist / d
-				const nw = Math.min(2000, Math.max(200, pinch.current.view.w * factor))
+				const nw = Math.min(
+					MAP_SIZE,
+					Math.max(200, pinch.current.view.w * factor),
+				)
 				const realFactor = nw / pinch.current.view.w
 				const c = pinch.current.center
 
@@ -407,14 +447,20 @@ export const Canvas = ({
 			return
 		}
 
-		// Перетаскивание устройства
+		// Перетаскивание устройства или мебели
 		if (editMode === 'furnish' && dragDevice) {
 			const p = toWorld(e)
 			const clampedPos = clampPointToMap({
 				x: p.x - dragDevice.offset.x,
 				y: p.y - dragDevice.offset.y,
 			})
-			onDeviceMove(dragDevice.id, clampedPos)
+
+			if (dragDevice.id.startsWith('furniture:')) {
+				const furnitureId = dragDevice.id.replace('furniture:', '')
+				onFurnitureMove(furnitureId, clampedPos)
+			} else {
+				onDeviceMove(dragDevice.id, clampedPos)
+			}
 			return
 		}
 
@@ -471,17 +517,22 @@ export const Canvas = ({
 			return
 		}
 
-		// Отпускание устройства
+		// Отпускание устройства или мебели
 		if (dragDevice) {
 			// Вычисляем, было ли это перетаскиванием или просто кликом
+			const isTouch = e.pointerType === 'touch'
+			const threshold = isTouch ? 12 : 4
 			const moved =
-				Math.hypot(e.clientX - dragDevice.sx, e.clientY - dragDevice.sy) > 4
+				Math.hypot(e.clientX - dragDevice.sx, e.clientY - dragDevice.sy) >
+				threshold
 
 			if (!moved) {
-				// Если не двигали — это клик, открываем меню
-				const dev = devices.find(d => d.id === dragDevice.id)
-				if (dev) {
-					onDeviceClick(dev, e.clientX, e.clientY)
+				// Клик по устройству (для мебели пока ничего не делаем)
+				if (!dragDevice.id.startsWith('furniture:')) {
+					const dev = devices.find(d => d.id === dragDevice.id)
+					if (dev) {
+						onDeviceClick(dev, e.clientX, e.clientY)
+					}
 				}
 			}
 			setDragDevice(null)
@@ -615,7 +666,15 @@ export const Canvas = ({
 					/>
 				</pattern>
 			</defs>
-			<rect x={0} y={0} width={MAP_SIZE} height={MAP_SIZE} fill='url(#grid)' />
+			{editMode != 'view' && (
+				<rect
+					x={0}
+					y={0}
+					width={MAP_SIZE}
+					height={MAP_SIZE}
+					fill='url(#grid)'
+				/>
+			)}
 
 			{/* rooms */}
 			<g>
@@ -702,56 +761,73 @@ export const Canvas = ({
 			<g>
 				{editMode != 'build' &&
 					devices.map(dev => {
-						let color = '#9e9e9e' // По умолчанию серый
-						if (dev.type.includes('socket')) color = '#ff9800' // Оранжевый для розеток
-						if (dev.type.includes('light')) color = '#2196f3' // Синий для лампочек
+						const Icon = getDeviceIcon(dev)
+
+						const size = 32 * zoom
+						const cursorStyle = editMode === 'view' ? 'pointer' : 'grab'
 
 						return (
 							<g
 								key={dev.id}
 								transform={`translate(${dev.position.x}, ${dev.position.y})`}
+								data-device-id={dev.id}
+								style={{ cursor: cursorStyle }}
 							>
-								{/* Тень для объема */}
-								<circle
-									cx={2 * zoom}
-									cy={2 * zoom}
-									r={10 * zoom}
-									className={styles.deviceShadow}
-								/>
-								{/* Сам кружок */}
+								<g transform={`translate(${-size / 2}, ${-size / 2})`}>
+									<Icon
+										width={size}
+										height={size}
+										style={{ pointerEvents: 'none' }}
+									/>
+								</g>
+
+								{/* Невидимый круг для лучшего захвата */}
 								<circle
 									cx={0}
 									cy={0}
-									r={10 * zoom}
-									fill={color}
-									className={styles.deviceCircle}
-									strokeWidth={2 * zoom}
-									data-device-id={dev.id}
+									r={16 * zoom}
+									fill='transparent'
+									style={{ pointerEvents: 'all' }}
 								/>
-								{/* Буква внутри */}
-								<text
-									x={0}
-									y={4 * zoom}
-									fontSize={10 * zoom}
-									className={styles.deviceLetter}
-								>
-									{dev.name.charAt(0).toUpperCase()}
-								</text>
 							</g>
 						)
 					})}
 			</g>
 
-			{/* preview */}
+			{/* furniture */}
 			<g>
-				{drag && (
-					<PreviewLine
-						a={drag.start}
-						b={drag.current}
-						tool={tool}
-						thickness={thickness}
-					/>
-				)}
+				{editMode !== 'build' &&
+					furniture.map(item => {
+						const Icon = getFurnitureIcon(item.type)
+						const size = 80
+
+						const cursorStyle = editMode === 'furnish' ? 'grab' : 'default'
+
+						return (
+							<g
+								key={item.id}
+								transform={`translate(${item.position.x}, ${item.position.y})`}
+								data-furniture-id={item.id}
+								style={{ cursor: cursorStyle }}
+							>
+								<g transform={`translate(${-size / 2}, ${-size / 2})`}>
+									<Icon
+										width={size}
+										height={size}
+										style={{ pointerEvents: 'none' }}
+									/>
+								</g>
+								<rect
+									x={-size / 2}
+									y={-size / 2}
+									width={size}
+									height={size}
+									fill='transparent'
+									style={{ pointerEvents: 'all' }}
+								/>
+							</g>
+						)
+					})}
 			</g>
 
 			{/* name prompt */}

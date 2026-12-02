@@ -7,6 +7,7 @@ import {
 	hasControls,
 	isDeviceOn,
 } from '@Utils/deviceHelpers'
+import { useRef } from 'react'
 import styles from './DeviceMenu.module.scss'
 
 interface Props {
@@ -26,24 +27,35 @@ export const DeviceMenu = ({
 	onClose,
 	onToggle,
 }: Props) => {
+	const openedAt = useRef(Date.now())
+
+	const handleOverlayClick = () => {
+		if (Date.now() - openedAt.current < 300) return
+		onClose()
+	}
+
 	const isOn = isDeviceOn(device)
 	const telemetry = getDeviceTelemetry(device)
 	const canControl = hasControls(device)
 
 	const setCapability = async () => {
 		if (!device.capabilities || device.capabilities.length === 0) return
-		yandexApi.setCapability(
-			device.id,
-			device.capabilities[0].type,
-			device.capabilities[0].state?.instance,
-			!isOn,
-		)
+		try {
+			await yandexApi.setCapability(
+				device.id,
+				device.capabilities[0].type,
+				device.capabilities[0].state?.instance,
+				!isOn,
+			)
+		} catch (error) {
+			console.error('Ошибка при изменении состояния устройства:', error)
+		}
 	}
 
 	return (
 		<>
 			{/* Невидимый оверлей для закрытия меню по клику вне его */}
-			<div className={styles.overlay} onClick={onClose} />
+			<div className={styles.overlay} onClick={handleOverlayClick} />
 
 			<div className={styles.menu} style={{ left: x, top: y }}>
 				<div className={styles.header}>
@@ -54,9 +66,9 @@ export const DeviceMenu = ({
 
 					{canControl && isOn !== null && (
 						<button
-							onClick={() => {
+							onClick={async () => {
 								onToggle(device.id)
-								setCapability()
+								await setCapability()
 							}}
 							className={`${styles.toggleBtn} ${isOn ? styles.on : ''}`}
 						>

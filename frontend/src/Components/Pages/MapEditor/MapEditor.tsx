@@ -266,7 +266,7 @@ export const MapEditor = () => {
 			}}
 		>
 			<Canvas
-				editMode='build'
+				editMode='furnish'
 				walls={walls}
 				rooms={rooms}
 				tool={tool}

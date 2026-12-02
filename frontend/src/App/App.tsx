@@ -1,6 +1,7 @@
 import GeneralLayout from '@/Components/Layouts/GeneralLayout'
 import ProtectedRoute from '@/Components/Layouts/ProtectedRoute'
 import AuthCallback from '@/Components/Pages/AuthCallback'
+import BuildPage from '@/Components/Pages/BuildPage'
 import DashboardPage from '@/Components/Pages/DashboardPage'
 import FurnishPage from '@/Components/Pages/FurnishPage'
 import Login from '@/Components/Pages/Login'
@@ -22,7 +23,7 @@ function App() {
 							<Route path='*' element={<NotFound />} />
 
 							<Route
-								path='/'
+								path='/test'
 								element={
 									<ProtectedRoute>
 										<MapEditor />
@@ -30,10 +31,18 @@ function App() {
 								}
 							/>
 							<Route
-								path='/dashboard'
+								path='/'
 								element={
 									<ProtectedRoute>
 										<DashboardPage />
+									</ProtectedRoute>
+								}
+							/>
+							<Route
+								path='/build'
+								element={
+									<ProtectedRoute>
+										<BuildPage />
 									</ProtectedRoute>
 								}
 							/>

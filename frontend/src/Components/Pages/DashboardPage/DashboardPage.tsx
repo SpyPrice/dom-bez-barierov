@@ -1,32 +1,45 @@
-import RedoIcon from '@/Assets/Redo.svg?react'
-import UndoIcon from '@/Assets/Undo.svg?react'
+import { yandexApi, type DevicesResponse } from '@/Api/yandexApi'
 import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
 import Canvas from '@/Components/Widgets/Canvas'
+import DeviceMenu from '@/Components/Widgets/DeviceMenu'
 import { useHistory } from '@/Hooks/useHistory'
+
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
-import type { Point, Room, Tool, ViewBox, Wall } from '@/Types/mapEditorTypes'
-import { addWallToState, rebuildRooms } from '@/Utils/geometry'
+import type {
+	Device,
+	PlacedDevice,
+	Room,
+	ViewBox,
+} from '@/Types/mapEditorTypes'
 import { MAP_SIZE } from '@/Utils/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from './DashboardPage.module.scss'
 
 export const DashboardPage = () => {
-	const { walls, commit, undo, redo } = useHistory([])
-	const [rooms, setRooms] = useLocalStorage<Room[]>('rooms', [])
-	const [tool, setTool] = useState<Tool>('wall')
+	const { walls } = useHistory([])
+	const [rooms] = useLocalStorage<Room[]>('rooms', [])
+
 	const [view, setView] = useState<ViewBox>({
 		x: 750,
 		y: 750,
 		w: 500,
 		h: 200,
 	})
-	const [promptRoomKey, setPromptRoomKey] = useState<string | null>(null)
-
-	const prevRoomsRef = useRef<Room[]>(rooms)
 
 	const mapRef = useRef<HTMLDivElement>(null)
+
+	const [apiData, setApiData] = useState<DevicesResponse | null>(null)
+	const [placedDevices, setPlacedDevices] = useLocalStorage<PlacedDevice[]>(
+		'placedDevices',
+		[],
+	)
+	const [selectedDevice, setSelectedDevice] = useState<{
+		device: PlacedDevice
+		x: number
+		y: number
+	} | null>(null)
 
 	const navigator = useNavigate()
 
@@ -34,49 +47,18 @@ export const DashboardPage = () => {
 		resetView()
 	}, [])
 
-	useEffect(() => {
-		const next = rebuildRooms(walls, prevRoomsRef.current)
-
-		const same =
-			next.length === prevRoomsRef.current.length &&
-			next.every((r, i) => {
-				const p = prevRoomsRef.current[i]
-				return (
-					p &&
-					r.key === p.key &&
-					r.name === p.name &&
-					r.nameOffset?.x === p.nameOffset?.x &&
-					r.nameOffset?.y === p.nameOffset?.y
-				)
-			})
-		if (same) return
-
-		prevRoomsRef.current = next
-		setRooms(next)
-
-		const fresh = next.find(r => r.name === null)
-		if (fresh) setPromptRoomKey(fresh.key)
-	}, [walls])
-
-	const handleAddWall = useCallback(
-		(a: Point, b: Point, type: 'wall' | 'door') => {
-			const next = addWallToState(walls, a, b, type)
-			if (next !== walls) commit(next)
-		},
-		[walls, commit],
-	)
-
-	const handleUndo = () => {
-		undo()
-	}
-	const handleRedo = () => {
-		redo()
-	}
-
 	const handleClear = () => {
-		if (!walls.length) return
-		commit([])
+		setPlacedDevices([])
 	}
+
+	const getDevices = async () => {
+		const data: any = await yandexApi.userInfo()
+		setApiData(data)
+	}
+
+	useEffect(() => {
+		getDevices()
+	}, [])
 
 	const resetView = useCallback(() => {
 		if (!walls.length) {
@@ -130,39 +112,66 @@ export const DashboardPage = () => {
 		})
 	}
 
-	const handleDeleteWall = useCallback(
-		(w: Wall) => {
-			commit(walls.filter(x => x !== w))
-		},
-		[walls, commit],
-	)
+	// Логика устройств
 
-	const handleRenameRoom = useCallback((key: string, name: string) => {
-		setRooms(prev => {
-			const next = prev.map(r => (r.key === key ? { ...r, name } : r))
-			prevRoomsRef.current = next
-			return next
-		})
-	}, [])
+	// Добавление устройства на карту (в центр экрана)
+	const handleAddDevice = (device: Device) => {
+		setPlacedDevices(prev => [
+			...prev,
+			{
+				...device,
+				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
+			},
+		])
+	}
 
-	const handleMoveRoomName = useCallback((key: string, offset: Point) => {
-		setRooms(prev => {
-			const next = prev.map(r =>
-				r.key === key ? { ...r, nameOffset: offset } : r,
-			)
-			prevRoomsRef.current = next
-			return next
-		})
-	}, [])
+	// Клик по устройству (открытие меню)
+	const handleDeviceClick = (device: PlacedDevice, x: number, y: number) => {
+		setSelectedDevice({ device, x, y })
+	}
+
+	// Переключение состояния
+	const handleToggleDevice = (id: string) => {
+		setPlacedDevices(prev =>
+			prev.map(d => {
+				if (d.id !== id) return d
+
+				const newCapabilities = d.capabilities.map(cap => {
+					if (cap.type === 'devices.capabilities.on_off') {
+						return {
+							...cap,
+							state: cap.state
+								? { ...cap.state, value: !cap.state.value }
+								: null,
+						}
+					}
+					return cap
+				})
+
+				return { ...d, capabilities: newCapabilities }
+			}),
+		)
+
+		// Обновляем меню, если оно открыто
+		if (selectedDevice && selectedDevice.device.id === id) {
+			const updatedDev = placedDevices.find(d => d.id === id)
+			if (updatedDev) {
+				setSelectedDevice({
+					...selectedDevice,
+					device: { ...updatedDev, capabilities: updatedDev.capabilities },
+				})
+			}
+		}
+	}
 
 	return (
 		<div className={styles.container}>
 			<div className={styles.top}>
-				<h2>Режим редактирования комнат</h2>
+				<h2>Режим управления</h2>
 			</div>
 			<div className={styles.bottom}>
 				<div className={styles.map} ref={mapRef}>
-					<div className={styles.historyControls}>
+					<div className={styles.zoomControls}>
 						<button onClick={() => handleZoom(0.9)}>
 							<ZoomPlusIcon />
 						</button>
@@ -170,41 +179,35 @@ export const DashboardPage = () => {
 							<ZoomMinusIcon />
 						</button>
 					</div>
-					<div className={styles.zoomControls}>
-						<button>
-							<UndoIcon onClick={handleUndo} />
-						</button>
-						<button>
-							<RedoIcon onClick={handleRedo} />
-						</button>
-					</div>
 					<Canvas
 						className={styles.canvas}
-						editMode='build'
+						editMode='view'
 						walls={walls}
 						rooms={rooms}
-						tool={tool}
 						gridSize={20}
 						thickness={8}
 						view={view}
 						setView={setView}
-						onAddWall={handleAddWall}
-						onDeleteWall={handleDeleteWall}
-						onRenameRoom={handleRenameRoom}
-						onStartRename={key => setPromptRoomKey(key)}
-						promptRoomKey={promptRoomKey}
-						onPromptDone={() => setPromptRoomKey(null)}
-						onZoom={() => {}}
-						onMoveRoomName={handleMoveRoomName}
+						devices={placedDevices}
+						onDeviceClick={handleDeviceClick}
 					/>
 				</div>
-				<div className={styles.panel}>
+				{/* <div className={styles.panel}>
 					<button onClick={handleClear}>Стереть всё</button>
 					<button onClick={resetView}>Вписать карту в экран</button>
-					<button onClick={() => setTool('wall')}>Стена</button>
-					<button onClick={() => setTool('eraser')}>Ластик</button>
-					<button onClick={() => navigator('/furnish')}>Сохранить</button>
-				</div>
+				</div> */}
+
+				{/* Всплывающее меню устройства */}
+				{selectedDevice && apiData && (
+					<DeviceMenu
+						device={placedDevices.find(d => d.id === selectedDevice.device.id)!}
+						rooms={apiData.rooms}
+						x={selectedDevice.x}
+						y={selectedDevice.y}
+						onClose={() => setSelectedDevice(null)}
+						onToggle={handleToggleDevice}
+					/>
+				)}
 
 				{/* <Panel
 					tool={tool}

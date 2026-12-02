@@ -72,6 +72,15 @@ export interface PlacedDevice extends Device {
 	position: Point
 }
 
+export interface PlacedFurniture {
+	id: string
+	type: string
+	position: Point
+	// width: number
+	// height: number
+	// rotation: number
+}
+
 // ---- ТИПЫ ИЗ API ----
 export interface DevicesResponse {
 	status: string
