@@ -185,22 +185,80 @@ export const faceKey = (pts: Point[]) =>
 export function rebuildRooms(walls: Wall[], prevRooms: Room[]): Room[] {
 	const graph = buildGraph(walls)
 	const faces = findFaces(graph)
-	const prevByKey = new Map(prevRooms.map(r => [r.key, r]))
-	const next: Room[] = []
+
+	// 1. Собираем все новые полигоны
+	const newRooms: Room[] = []
 	for (const f of faces) {
 		const area = polygonArea(f)
-		if (area <= 1) continue
-		const key = faceKey(f)
-		const prev = prevByKey.get(key)
-		next.push({
-			key,
-			polygon: f,
-			area,
-			name: prev?.name ?? null,
-			nameOffset: prev?.nameOffset ?? { x: 0, y: 0 },
-		})
+		if (area > 1) {
+			newRooms.push({
+				key: faceKey(f),
+				polygon: f,
+				area,
+				name: null, // По умолчанию имя пустое
+				nameOffset: { x: 0, y: 0 },
+			})
+		}
 	}
-	return next
+
+	// Массив для отслеживания, какие новые комнаты уже получили имя
+	const claimed = new Set<string>()
+
+	// 2. Для каждой старой комнаты ищем новую, которая заняла её место
+	for (const prev of prevRooms) {
+		if (!prev.name) continue // Если у старой не было имени, нечего переносить
+
+		let bestMatch: Room | undefined = undefined
+		let bestScore = 0
+
+		for (const next of newRooms) {
+			if (claimed.has(next.key)) continue // Эта комната уже занята другой старой
+
+			// Считаем, насколько сильно они пересекаются
+			let overlapScore = 0
+
+			// Если центроид новой комнаты лежит внутри старой — это отличный матч
+			const nextCentroid = centroid(next.polygon)
+			if (pointInPolygon(nextCentroid, prev.polygon)) {
+				overlapScore += 10 // Даем большой бонус
+			}
+
+			// Если старый центроид лежит внутри новой — тоже хорошо
+			const prevCentroid = centroid(prev.polygon)
+			if (pointInPolygon(prevCentroid, next.polygon)) {
+				overlapScore += 10
+			}
+
+			// Добавляем бонус за схожесть площади (отношение меньшей к большей)
+			const minArea = Math.min(prev.area, next.area)
+			const maxArea = Math.max(prev.area, next.area)
+			if (maxArea > 0) {
+				overlapScore += (minArea / maxArea) * 5
+			}
+
+			// Дополнительный бонус за близость центроидов
+			const distBetween = dist(prevCentroid, nextCentroid)
+			const maxDim = Math.sqrt(maxArea) // Примерный размер комнаты
+			if (distBetween < maxDim) {
+				overlapScore += (1 - distBetween / maxDim) * 5
+			}
+
+			// Если счет выше предыдущего лучшего — запоминаем
+			if (overlapScore > bestScore) {
+				bestScore = overlapScore
+				bestMatch = next
+			}
+		}
+
+		// Если нашли достойного наследника (порог 5, чтобы отсечь случайные совпадения)
+		if (bestMatch && bestScore > 5) {
+			bestMatch.name = prev.name
+			bestMatch.nameOffset = prev.nameOffset ?? { x: 0, y: 0 }
+			claimed.add(bestMatch.key) // Помечаем, что имя этой комнаты занято
+		}
+	}
+
+	return newRooms
 }
 
 export function addWallToState(
