@@ -48,6 +48,11 @@ interface Props {
 		screenX: number,
 		screenY: number,
 	) => void
+	onFurnitureClick?: (
+		furniture: PlacedFurniture,
+		screenX: number,
+		screenY: number,
+	) => void
 }
 
 export const Canvas = ({
@@ -73,6 +78,7 @@ export const Canvas = ({
 	onMoveRoomName = () => {},
 	furniture = [],
 	onFurnitureMove = () => {},
+	onFurnitureClick = () => {},
 }: Props) => {
 	const svgRef = useRef<SVGSVGElement>(null)
 	const erasing = useRef(false)
@@ -533,6 +539,12 @@ export const Canvas = ({
 					if (dev) {
 						onDeviceClick(dev, e.clientX, e.clientY)
 					}
+				} else {
+					const furnitureId = dragDevice.id.replace('furniture:', '')
+					const item = furniture.find(d => d.id === furnitureId)
+					if (item) {
+						onFurnitureClick(item, e.clientX, e.clientY)
+					}
 				}
 			}
 			setDragDevice(null)
@@ -767,6 +779,42 @@ export const Canvas = ({
 				/>
 			)}
 
+			{/* furniture */}
+			<g>
+				{editMode !== 'build' &&
+					furniture.map(item => {
+						const Icon = getFurnitureIcon(item.type)
+						const size = 60
+						const rotation = item.rotation || 0
+						const cursorStyle = editMode === 'furnish' ? 'grab' : 'default'
+
+						return (
+							<g
+								key={item.id}
+								transform={`translate(${item.position.x}, ${item.position.y}) rotate(${rotation})`}
+								data-furniture-id={item.id}
+								style={{ cursor: cursorStyle }}
+							>
+								<g transform={`translate(${-size / 2}, ${-size / 2})`}>
+									<Icon
+										width={size}
+										height={size}
+										style={{ pointerEvents: 'none' }}
+									/>
+								</g>
+								<rect
+									x={-size / 2}
+									y={-size / 2}
+									width={size}
+									height={size}
+									fill='transparent'
+									style={{ pointerEvents: 'all' }}
+								/>
+							</g>
+						)
+					})}
+			</g>
+
 			{/* devices */}
 			<g>
 				{editMode != 'build' &&
@@ -796,42 +844,6 @@ export const Canvas = ({
 									cx={0}
 									cy={0}
 									r={16 * zoom}
-									fill='transparent'
-									style={{ pointerEvents: 'all' }}
-								/>
-							</g>
-						)
-					})}
-			</g>
-
-			{/* furniture */}
-			<g>
-				{editMode !== 'build' &&
-					furniture.map(item => {
-						const Icon = getFurnitureIcon(item.type)
-						const size = 40
-
-						const cursorStyle = editMode === 'furnish' ? 'grab' : 'default'
-
-						return (
-							<g
-								key={item.id}
-								transform={`translate(${item.position.x}, ${item.position.y})`}
-								data-furniture-id={item.id}
-								style={{ cursor: cursorStyle }}
-							>
-								<g transform={`translate(${-size / 2}, ${-size / 2})`}>
-									<Icon
-										width={size}
-										height={size}
-										style={{ pointerEvents: 'none' }}
-									/>
-								</g>
-								<rect
-									x={-size / 2}
-									y={-size / 2}
-									width={size}
-									height={size}
 									fill='transparent'
 									style={{ pointerEvents: 'all' }}
 								/>

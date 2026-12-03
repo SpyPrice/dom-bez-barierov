@@ -6,6 +6,7 @@ import Canvas from '@/Components/Widgets/Canvas'
 import { useHistory } from '@/Hooks/useHistory'
 
 import DeviceMenu from '@/Components/Widgets/DeviceMenu'
+import FurnitureMenu from '@/Components/Widgets/FurnitureMenu'
 import { useSmartDevices } from '@/Hooks/useDevices'
 import { useLocalStorage } from '@/Hooks/useLocalStorage'
 import type {
@@ -17,6 +18,7 @@ import type {
 	ViewBox,
 } from '@/Types/mapEditorTypes'
 import { setCapabilityValue } from '@/Utils/deviceHelpers'
+import { AVAILABLE_FURNITURE, getFurnitureIcon } from '@/Utils/furnitureIcons'
 import { MAP_SIZE } from '@/Utils/units'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -43,14 +45,21 @@ export const FurnishPage = () => {
 	)
 	const [placedFurniture, setPlacedFurniture] = useLocalStorage<
 		PlacedFurniture[]
-	>('placedFurniture', [
-		{ id: 'furnish:123', type: 'sofa', position: { x: 1000, y: 1000 } },
-	])
+	>('placedFurniture', [])
 	const [selectedDevice, setSelectedDevice] = useState<{
 		device: PlacedDevice
 		x: number
 		y: number
 	} | null>(null)
+	const [selectedFurniture, setSelectedFurniture] = useState<{
+		furniture: PlacedFurniture
+		x: number
+		y: number
+	} | null>(null)
+
+	const [selectedTab, setSelectedTab] = useState<'devices' | 'furniture'>(
+		'devices',
+	)
 
 	const navigator = useNavigate()
 
@@ -158,39 +167,15 @@ export const FurnishPage = () => {
 		setSelectedDevice({ device, x, y })
 	}
 
-	// Переключение состояния
-	// const handleToggleDevice = (id: string) => {
-	// 	setPlacedDevices(prev =>
-	// 		prev.map(d => {
-	// 			if (d.id !== id) return d
+	// Клик по мебели (открытие меню)
+	const handleFurnitureClick = (
+		furniture: PlacedFurniture,
+		x: number,
+		y: number,
+	) => {
+		setSelectedFurniture({ furniture, x, y })
+	}
 
-	// 			const newCapabilities = d.capabilities.map(cap => {
-	// 				if (cap.type === 'devices.capabilities.on_off') {
-	// 					return {
-	// 						...cap,
-	// 						state: cap.state
-	// 							? { ...cap.state, value: !cap.state.value }
-	// 							: null,
-	// 					}
-	// 				}
-	// 				return cap
-	// 			})
-
-	// 			return { ...d, capabilities: newCapabilities }
-	// 		}),
-	// 	)
-
-	// 	// Обновляем меню, если оно открыто
-	// 	if (selectedDevice && selectedDevice.device.id === id) {
-	// 		const updatedDev = placedDevices.find(d => d.id === id)
-	// 		if (updatedDev) {
-	// 			setSelectedDevice({
-	// 				...selectedDevice,
-	// 				device: { ...updatedDev, capabilities: updatedDev.capabilities },
-	// 			})
-	// 		}
-	// 	}
-	// }
 	// Оптимистично обновляем состояние и отправляем команду в API
 	const handleUpdateState = (
 		id: string,
@@ -234,10 +219,48 @@ export const FurnishPage = () => {
 		? placedDevices.find(d => d.id === selectedDevice.device.id)
 		: undefined
 
+	const menuFurniture = selectedFurniture
+		? placedFurniture.find(d => d.id === selectedFurniture.furniture.id)
+		: undefined
+
 	const handleDeviceDelete = (id: string) => {
 		setPlacedDevices(prev => prev.filter(d => d.id !== id))
 		if (selectedDevice && selectedDevice.device.id === id) {
 			setSelectedDevice(null)
+		}
+	}
+
+	const handleFurnitureDelete = (id: string) => {
+		setPlacedFurniture(prev => prev.filter(d => d.id !== id))
+		if (selectedFurniture && selectedFurniture.furniture.id === id) {
+			setSelectedFurniture(null)
+		}
+	}
+
+	// Добавление мебели на карту
+	const handleAddFurniture = (type: string) => {
+		const newId = `furnish:${Date.now()}`
+		setPlacedFurniture(prev => [
+			...prev,
+			{
+				id: newId,
+				type,
+				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
+				rotation: 0,
+			},
+		])
+	}
+
+	// Поворот мебели
+	const handleFurnitureRotate = (id: string, rotation: number) => {
+		setPlacedFurniture(prev =>
+			prev.map(f => (f.id === id ? { ...f, rotation } : f)),
+		)
+		// Обновляем меню, если оно открыто
+		if (selectedFurniture && selectedFurniture.furniture.id === id) {
+			setSelectedFurniture(prev =>
+				prev ? { ...prev, furniture: { ...prev.furniture, rotation } } : null,
+			)
 		}
 	}
 
@@ -282,53 +305,91 @@ export const FurnishPage = () => {
 						view={view}
 						setView={setView}
 						devices={placedDevices}
-						onDeviceMove={handleDeviceMove}
+						onDeviceMove={
+							selectedTab == 'devices' ? handleDeviceMove : () => {}
+						}
 						onDeviceClick={handleDeviceClick}
 						furniture={placedFurniture}
-						onFurnitureMove={handleFurnitureMove}
+						onFurnitureMove={
+							selectedTab == 'furniture' ? handleFurnitureMove : () => {}
+						}
+						onFurnitureClick={handleFurnitureClick}
 					/>
 				</div>
 				<div className={styles.panel}>
 					<div className={styles.controls}>
-						<button onClick={() => {}} className={styles.active}>
+						<button
+							onClick={() => setSelectedTab('devices')}
+							className={selectedTab == 'devices' ? styles.active : ''}
+						>
 							Устройства
 						</button>
-						{/* <button onClick={resetView}>Вписать карту в экран</button> */}
+						<button
+							onClick={() => setSelectedTab('furniture')}
+							className={selectedTab == 'furniture' ? styles.active : ''}
+						>
+							Мебель
+						</button>
 					</div>
-
-					<div className={styles.devicesList}>
-						{availableDevices && (
-							<>
-								{availableDevices.length === 0 && (
-									<span className={styles.noDevices}>
-										Все устройства добавлены
-									</span>
-								)}
-								{availableDevices.map(dev => {
-									if (dev.type.includes('cherry')) return
-									const isOffline = dev.state === 'offline'
-									return (
-										<button
-											key={dev.id}
-											onClick={() => handleAddDevice(dev)}
-											className={styles.deviceBtn}
+					{selectedTab == 'devices' && (
+						<div className={styles.devicesList}>
+							{availableDevices && (
+								<>
+									{availableDevices.length === 0 && (
+										<span className={styles.noDevices}>
+											Все устройства добавлены
+										</span>
+									)}
+									{availableDevices.map(dev => {
+										if (dev.type.includes('cherry')) return
+										const isOffline = dev.state === 'offline'
+										return (
+											<button
+												key={dev.id}
+												onClick={() => handleAddDevice(dev)}
+												className={styles.deviceBtn}
+											>
+												<div className={styles.deviceName}>
+													<span
+														className={`${styles.stateDot} ${
+															isOffline
+																? styles.stateOffline
+																: styles.stateOnline
+														}`}
+														title={isOffline ? 'Не в сети' : 'В сети'}
+													/>
+													{dev.type.includes('cherry') && <DropsIcon />}
+													{dev.name}
+												</div>
+											</button>
+										)
+									})}
+								</>
+							)}
+						</div>
+					)}
+					{selectedTab == 'furniture' && (
+						<div className={styles.furnitureList}>
+							{AVAILABLE_FURNITURE.map(furn => {
+								const Icon = getFurnitureIcon(furn.type)
+								return (
+									<button
+										key={furn.type}
+										onClick={() => handleAddFurniture(furn.type)}
+										className={styles.furnitureBtn}
+									>
+										<div className={styles.furnitureName}>{furn.name}</div>
+										<div
+											className={styles.furnitureIcon}
+											style={{ width: '48px', height: '48px' }}
 										>
-											<div className={styles.deviceName}>
-												<span
-													className={`${styles.stateDot} ${
-														isOffline ? styles.stateOffline : styles.stateOnline
-													}`}
-													title={isOffline ? 'Не в сети' : 'В сети'}
-												/>
-												{dev.type.includes('cherry') && <DropsIcon />}
-												{dev.name}
-											</div>
-										</button>
-									)
-								})}
-							</>
-						)}
-					</div>
+											<Icon width='100%' height='100%' />
+										</div>
+									</button>
+								)
+							})}
+						</div>
+					)}
 					<button className={styles.endButton} onClick={() => navigator('/')}>
 						Завершить редактирование
 					</button>
@@ -347,16 +408,17 @@ export const FurnishPage = () => {
 					/>
 				)}
 
-				{/* <Panel
-					tool={tool}
-					setTool={setTool}
-					onUndo={handleUndo}
-					onRedo={handleRedo}
-					onResetView={resetView}
-					onClear={handleClear}
-					rooms={rooms}
-					onRenameRoom={handleRenameRoom}
-				/> */}
+				{/* Всплывающее меню мебели */}
+				{selectedFurniture && menuFurniture && (
+					<FurnitureMenu
+						furniture={menuFurniture}
+						x={selectedFurniture.x}
+						y={selectedFurniture.y}
+						onClose={() => setSelectedFurniture(null)}
+						onDelete={() => handleFurnitureDelete(menuFurniture.id)}
+						onRotate={handleFurnitureRotate}
+					/>
+				)}
 			</div>
 		</div>
 	)

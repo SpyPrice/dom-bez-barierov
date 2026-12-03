@@ -76,9 +76,9 @@ export interface PlacedFurniture {
 	id: string
 	type: string
 	position: Point
+	rotation: number
 	// width: number
 	// height: number
-	// rotation: number
 }
 
 // ---- ТИПЫ ИЗ API ----

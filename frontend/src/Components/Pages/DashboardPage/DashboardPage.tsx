@@ -72,6 +72,16 @@ export const DashboardPage = () => {
 	const navigator = useNavigate()
 
 	useEffect(() => {
+		const redirectEditor = () => {
+			if (!localStorage.getItem('rooms')) {
+				return navigator('/build')
+			}
+		}
+
+		redirectEditor()
+	}, [])
+
+	useEffect(() => {
 		resetView()
 	}, [])
 

@@ -20,7 +20,6 @@ interface Props {
 
 export const DeviceSettingsPanel = ({
 	device,
-	rooms,
 	onClose,
 	onUpdateState,
 }: Props) => {

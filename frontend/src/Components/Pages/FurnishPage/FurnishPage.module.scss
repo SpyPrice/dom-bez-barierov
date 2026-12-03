@@ -147,6 +147,7 @@
 		border: 5px solid #475c2d;
 		border-radius: 50px;
 		padding: 17px 10px;
+		cursor: pointer;
 	}
 }
 
@@ -212,4 +213,34 @@
 
 .stateOffline {
 	background: #c33;
+}
+
+.furnitureList {
+	background: #c3cabb;
+	border: 5px solid #475c2d;
+	border-radius: 50px;
+	padding: 32px 22px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	overflow-y: auto;
+	flex: 1;
+}
+
+.furnitureBtn {
+	border-radius: 12px;
+	border: none;
+	background: #d9ddc7;
+	font-size: 25px;
+	cursor: pointer;
+	padding: 16px 37px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+
+	.furnitureName {
+		width: 100%;
+		text-align: left;
+	}
 }

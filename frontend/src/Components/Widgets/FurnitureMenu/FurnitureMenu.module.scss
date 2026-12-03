@@ -1,0 +1,52 @@
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+}
+
+.menu {
+	position: absolute;
+	transform: translate(-50%, -110%); // Позиционируем над точкой
+	background: #d1d9c0;
+	border: 1px solid #ccc;
+	border-radius: 8px;
+	padding: 12px;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	z-index: 20;
+	min-width: 200px;
+	font-family: system-ui, sans-serif;
+}
+
+.header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+.settingsBtn {
+	width: 100%;
+	margin-top: 10px;
+	padding: 7px 10px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	background: #7b916d;
+	color: #fff;
+	cursor: pointer;
+	font-size: 12px;
+}
+
+.rotateButtons {
+	display: flex;
+	gap: 5px;
+	justify-content: center;
+
+	.rotateButton {
+		flex: 1;
+		padding: 8px;
+		cursor: pointer;
+		background: #eee;
+		border-radius: 4px;
+
+		border: none;
+	}
+}

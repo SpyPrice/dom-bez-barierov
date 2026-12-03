@@ -26,7 +26,6 @@ interface Props {
 
 export const DeviceMenu = ({
 	device,
-	rooms,
 	x,
 	y,
 	onClose,
