@@ -390,7 +390,11 @@ export const FurnishPage = () => {
 							})}
 						</div>
 					)}
-					<button className={styles.endButton} onClick={() => navigator('/')}>
+					<button
+						className={styles.endButton}
+						onClick={() => navigator('/')}
+						disabled={rooms.length == 0}
+					>
 						Завершить редактирование
 					</button>
 				</div>

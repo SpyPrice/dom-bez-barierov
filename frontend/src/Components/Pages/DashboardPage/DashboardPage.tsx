@@ -73,7 +73,10 @@ export const DashboardPage = () => {
 
 	useEffect(() => {
 		const redirectEditor = () => {
-			if (!localStorage.getItem('rooms')) {
+			if (
+				!localStorage.getItem('rooms') ||
+				JSON.parse(localStorage.getItem('rooms')!).length == 0
+			) {
 				return navigator('/build')
 			}
 		}

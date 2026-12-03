@@ -1,4 +1,5 @@
 import RedoIcon from '@/Assets/Redo.svg?react'
+import SizeIcon from '@/Assets/Size.svg?react'
 import UndoIcon from '@/Assets/Undo.svg?react'
 import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
@@ -195,6 +196,11 @@ export const BuildPage = () => {
 							<RedoIcon onClick={handleRedo} />
 						</button>
 					</div>
+					<div className={styles.sizeHint}>
+						<SizeIcon />
+						20 см
+					</div>
+
 					<Canvas
 						className={styles.canvas}
 						editMode='build'
@@ -247,7 +253,11 @@ export const BuildPage = () => {
 							</div>
 						))}
 					</div>
-					<button className={styles.endButton} onClick={() => navigator('/')}>
+					<button
+						className={styles.endButton}
+						onClick={() => navigator('/')}
+						disabled={rooms.length == 0}
+					>
 						Завершить редактирование
 					</button>
 				</div>
