@@ -821,7 +821,7 @@ export const Canvas = ({
 					devices.map(dev => {
 						const Icon = getDeviceIcon(dev)
 
-						const size = 32 * zoom
+						const size = 32
 						const cursorStyle = editMode === 'view' ? 'pointer' : 'grab'
 
 						return (
