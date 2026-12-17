@@ -8,6 +8,24 @@
 	user-select: none;
 	touch-action: none;
 }
+//пусть пока таким уветом побудет
+.clusterCircle {
+	fill: rgba(128, 128, 128, 0.25);
+	stroke: #475c2d;
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}
+
+.clusterCount {
+	fill: #1e3a8a;
+	font-weight: 700;
+	paint-order: stroke;
+	stroke: rgba(255, 255, 255, 0.95);
+	stroke-width: 3px;
+	stroke-linejoin: round;
+	pointer-events: none;
+	user-select: none;
+}
 
 .roomPolygon {
 	fill: #c3cabbdc;
