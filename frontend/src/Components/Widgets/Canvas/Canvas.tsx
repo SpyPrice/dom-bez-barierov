@@ -1,6 +1,7 @@
 import { getDeviceIcon } from '@/Utils/deviceIcons'
 import { getFurnitureIcon } from '@/Utils/furnitureIcons'
 import { formatArea, MAP_SIZE } from '@/Utils/units'
+import { CLUSTER_CONFIG, clusterDevices } from '@/Utils/clasterDevices'
 import type {
 	EditorMode,
 	PlacedDevice,
@@ -11,7 +12,7 @@ import type {
 	ViewBox,
 	Wall,
 } from '@Types/mapEditorTypes'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
 	centroid,
 	clampPointToPolygon,
@@ -100,6 +101,11 @@ export const Canvas = ({
 
 	// Храним локальный масштаб, безопасно инициализируем 1
 	const [zoom, setZoom] = useState(1)
+
+	const clusterResult = useMemo(
+		() => clusterDevices(devices, zoom, CLUSTER_CONFIG),
+		[devices, zoom],
+	)
 
 	// Состояние для перетаскивания устройства
 	const [dragDevice, setDragDevice] = useState<{
@@ -818,7 +824,7 @@ export const Canvas = ({
 			{/* devices */}
 			<g>
 				{editMode != 'build' &&
-					devices.map(dev => {
+					clusterResult.singles.map(dev => {
 						const Icon = getDeviceIcon(dev)
 
 						const size = 32 * zoom
@@ -847,6 +853,47 @@ export const Canvas = ({
 									fill='transparent'
 									style={{ pointerEvents: 'all' }}
 								/>
+							</g>
+						)
+					})}
+			</g>
+
+			{/* clusters — круги с репрезентативом и счётчиком */}
+			<g>
+				{editMode != 'build' &&
+					clusterResult.clusters.map(cluster => {
+						const Icon = getDeviceIcon(cluster.representative)
+						const size = 32 * zoom
+						const r = cluster.screenRadiusPx * zoom
+						const cursorStyle = editMode === 'view' ? 'pointer' : 'default'
+
+						return (
+							<g
+								key={cluster.id}
+								transform={`translate(${cluster.worldCenter.x}, ${cluster.worldCenter.y})`}
+								data-device-id={cluster.representative.id}
+								data-cluster-id={cluster.id}
+								style={{ cursor: cursorStyle }}
+							>
+								<circle cx={0} cy={0} r={r} className={styles.clusterCircle} />
+
+								<g transform={`translate(${-size / 2}, ${-size / 2})`}>
+									<Icon
+										width={size}
+										height={size}
+										style={{ pointerEvents: 'none' }}
+									/>
+								</g>
+
+								<text
+									x={0}
+									y={-r + 14 * zoom}
+									textAnchor='middle'
+									fontSize={13 * zoom}
+									className={styles.clusterCount}
+								>
+									{cluster.members.length}
+								</text>
 							</g>
 						)
 					})}
