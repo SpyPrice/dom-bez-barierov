@@ -4,6 +4,8 @@ import ZoomMinusIcon from '@/Assets/ZoomMinus.svg?react'
 import ZoomPlusIcon from '@/Assets/ZoomPlus.svg?react'
 import Canvas from '@/Components/Widgets/Canvas'
 import { useHistory } from '@/Hooks/useHistory'
+import DebugPanel from '@/Components/Widgets/DebugPanel'
+import { DEBUG_DEVICES } from '@/Components/Pages/MapEditor/debugDevices'
 
 import DeviceMenu from '@/Components/Widgets/DeviceMenu'
 import FurnitureMenu from '@/Components/Widgets/FurnitureMenu'
@@ -20,7 +22,7 @@ import type {
 import { setCapabilityValue } from '@/Utils/deviceHelpers'
 import { AVAILABLE_FURNITURE, getFurnitureIcon } from '@/Utils/furnitureIcons'
 import { MAP_SIZE } from '@/Utils/units'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import styles from './FurnishPage.module.scss'
 
@@ -33,6 +35,10 @@ export const FurnishPage = () => {
 		y: 750,
 		w: 500,
 		h: 200,
+	})
+
+	const [debugDevices, setDebugDevices] = useState<Record<string, boolean>>({
+		debugTemp: false,
 	})
 
 	const mapRef = useRef<HTMLDivElement>(null)
@@ -139,14 +145,26 @@ export const FurnishPage = () => {
 	// Логика устройств
 
 	// Добавление устройства на карту (в центр экрана)
+	const isDebugDevice = (device: Device): boolean =>
+		Object.values(DEBUG_DEVICES).some(d => d.id === device.id)
+
 	const handleAddDevice = (device: Device) => {
-		setPlacedDevices(prev => [
-			...prev,
-			{
-				...device,
-				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
-			},
-		])
+		const basePosition = { x: view.x + view.w / 2, y: view.y + view.h / 2 }
+
+		if (isDebugDevice(device)) {
+			const uniqueId = `${device.id}-${Date.now()}-${Math.random()
+				.toString(36)
+				.slice(2, 8)}`
+			const spread = 15
+			const position = {
+				x: basePosition.x + (Math.random() - 0.5) * spread * 2,
+				y: basePosition.y + (Math.random() - 0.5) * spread * 2,
+			}
+			setPlacedDevices(prev => [...prev, { ...device, id: uniqueId, position }])
+			return
+		}
+
+		setPlacedDevices(prev => [...prev, { ...device, position: basePosition }])
 	}
 
 	// Перемещение устройства
@@ -210,10 +228,15 @@ export const FurnishPage = () => {
 			})
 	}
 
-	// Устройства, которые еще не добавлены на карту
-	const availableDevices =
-		apiData?.devices.filter(d => !placedDevices.some(pd => pd.id === d.id)) ||
-		[]
+	const availableDevices = useMemo(() => {
+		const apiList = apiData?.devices || []
+		const debugList = Object.entries(DEBUG_DEVICES)
+			.filter(([key]) => debugDevices[key])
+			.map(([, dev]) => dev)
+		return [...apiList, ...debugList].filter(
+			d => !placedDevices.some(pd => pd.id === d.id),
+		)
+	}, [apiData, debugDevices, placedDevices])
 
 	const menuDevice = selectedDevice
 		? placedDevices.find(d => d.id === selectedDevice.device.id)
@@ -424,6 +447,10 @@ export const FurnishPage = () => {
 					/>
 				)}
 			</div>
+			<DebugPanel
+				setDebugDevices={setDebugDevices}
+				debugDevices={debugDevices}
+			/>
 		</div>
 	)
 }
