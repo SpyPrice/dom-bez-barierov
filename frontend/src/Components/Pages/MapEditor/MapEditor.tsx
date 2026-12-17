@@ -195,15 +195,27 @@ export const MapEditor = () => {
 
 	// Логика устройств
 
+	const isDebugDevice = (device: Device): boolean =>
+		Object.values(DEBUG_DEVICES).some(d => d.id === device.id)
+
 	// Добавление устройства на карту (в центр экрана)
 	const handleAddDevice = (device: Device) => {
-		setPlacedDevices(prev => [
-			...prev,
-			{
-				...device,
-				position: { x: view.x + view.w / 2, y: view.y + view.h / 2 },
-			},
-		])
+		const basePosition = { x: view.x + view.w / 2, y: view.y + view.h / 2 }
+
+		if (isDebugDevice(device)) {
+			const uniqueId = `${device.id}-${Date.now()}-${Math.random()
+				.toString(36)
+				.slice(2, 8)}`
+			const spread = 15
+			const position = {
+				x: basePosition.x + (Math.random() - 0.5) * spread * 2,
+				y: basePosition.y + (Math.random() - 0.5) * spread * 2,
+			}
+			setPlacedDevices(prev => [...prev, { ...device, id: uniqueId, position }])
+			return
+		}
+
+		setPlacedDevices(prev => [...prev, { ...device, position: basePosition }])
 	}
 
 	// Перемещение устройства
